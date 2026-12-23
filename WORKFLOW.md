@@ -15,6 +15,7 @@ github_publish:
   base: master
   review:
     status: In Review
+    workflow: ci.yml
   blocked:
     status: Blocked
     comment: true
