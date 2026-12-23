@@ -99,8 +99,9 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
   - `box` : carte / conteneur / badge (`direction?: col|row`, `children?`)
 - **Contenu** :
   - `text` : `content`, `size?`, `weight?: normal|medium|bold`, `color?`, `font?: sans|mono`, `textAlign?: left|center|right`, `maxLines?`
+  - `icon` : `name` (nom Lucide, ex. `refresh-cw`, `git-branch` — lister via `smeargle icons <mot-clé>`), `size?`, `color?`, `strokeWidth?` (recommandé pour `web`, `desktop`, `de` ; pour `game-hud`/`game-menu`, préférer `rawSvg` ou `image`)
   - `image` : `src?`, `label?`, `fit?: cover|contain`
-  - `rawSvg` : `svg` (formes libres : graphiques, icônes, minimap)
+  - `rawSvg` : `svg` (formes libres : graphiques, icônes custom jeu, minimap)
 - **Propriétés communes** : `w`, `h` (`number | "full" | "auto" | "50%"`), `minW`, `minH`, `flex`, `p` (`n | [v, h] | [t, r, b, l]`), `gap`, `align` (`start|center|end|stretch`), `justify` (`start|center|end|between|around`), `bg`, `border: { color, width? }`, `radius`, `opacity`, `shadow`, `anchor`, `offset`.
 
 ## Protocole de la boucle (3 à 5 itérations max)
@@ -166,6 +167,7 @@ Utiliser ce mode pour les projets **web** quand l'utilisateur veut tester des co
 ### 1. Écrire le prototype autonome (`iter-0N.html`) et son scénario (`iter-0N.web.yaml`)
 
 - **Un seul fichier HTML autonome** (CSS avec variables `:root` pour les tokens + JS vanilla propre, aucune dépendance réseau obligatoire).
+- **Icônes Lucide offline** : utiliser `<i data-icon="refresh-cw" data-size="14"></i>` (noms vérifiables via `smeargle icons <mot-clé>`) au lieu d'emojis ou de SVG dessinés à la main. Passer `--inline` à `smeargle capture` pour intégrer les SVG dans le fichier HTML final afin qu'il reste 100 % autonome dans le navigateur.
 - Annoter chaque zone et contrôle important avec `data-smeargle-id="..."` pour générer un `debug.png` exploitable par le critique visuel.
 - Soigner les micro-interactions :
   - `:hover`, `:active`, `:focus-visible` cohérents et rapides (`150ms–220ms`, `cubic-bezier(0.2, 0.8, 0.2, 1)`).

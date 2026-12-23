@@ -99,8 +99,11 @@ smeargle render examples/sample.yaml --out runs/sample
 smeargle render examples/multi-screen.yaml --out runs/multi
 
 # Capturer un prototype web interactif (HTML seul, URL locale ou scénario YAML multi-états)
-smeargle capture examples/meloetta-proto/proto.yaml --out runs/meloetta-proto/iter-01
+smeargle capture examples/meloetta-proto/proto.yaml --out runs/meloetta-proto/iter-01 --inline
 smeargle capture http://localhost:3000 --out runs/mon-projet/before
+
+# Rechercher des icônes Lucide embarquées (offline, utilisables via data-icon="..." ou type: icon)
+smeargle icons refresh
 
 # Lister ou afficher un preset de critique visuelle
 smeargle preset

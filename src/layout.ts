@@ -223,6 +223,10 @@ function buildYogaTree(node: NodeSpec, isStackChild = false): BuildEntry {
       const res = wrapText(node.content, availW, fontSize, font, weight, node.maxLines);
       return { width: res.width, height: res.height };
     });
+  } else if (node.type === "icon") {
+    const size = node.size ?? 16;
+    if (node.w === undefined) yn.setWidth(size);
+    if (node.h === undefined) yn.setHeight(size);
   }
 
   const childSpecs =

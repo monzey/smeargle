@@ -1,4 +1,5 @@
 import type { LayoutBox } from "./layout.js";
+import { hasIcon } from "./icons.js";
 import { resolveColor, type ResolvedScreen } from "./schema.js";
 
 export interface LintIssue {
@@ -94,6 +95,15 @@ export function lintLayout(
 
     const ownBg = resolveColor(box.node.bg, screen.tokens);
     const effectiveBg = ownBg ?? inheritedBg;
+
+    if (box.node.type === "icon" && !hasIcon(box.node.name)) {
+      push({
+        id: box.id,
+        severity: "error",
+        rule: "unknown-icon",
+        message: `Icône Lucide inconnue "${box.node.name}". Utilise "smeargle icons <mot-clé>" pour lister les noms valides.`,
+      });
+    }
 
     if (box.node.type === "text") {
       if (box.truncated) {

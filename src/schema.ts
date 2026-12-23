@@ -89,6 +89,13 @@ export type NodeSpec =
   | (z.infer<typeof BasePropsObject> & {
       type: "rawSvg";
       svg: string;
+    })
+  | (z.infer<typeof BasePropsObject> & {
+      type: "icon";
+      name: string;
+      size?: number;
+      color?: string;
+      strokeWidth?: number;
     });
 
 const BasePropsObject = z.object(BaseNodeProps);
@@ -132,6 +139,13 @@ export const NodeSchema: z.ZodType<NodeSpec> = z.lazy(() =>
     BasePropsObject.extend({
       type: z.literal("rawSvg"),
       svg: z.string(),
+    }),
+    BasePropsObject.extend({
+      type: z.literal("icon"),
+      name: z.string().min(1),
+      size: z.number().positive().optional(),
+      color: z.string().optional(),
+      strokeWidth: z.number().positive().optional(),
     }),
   ])
 );

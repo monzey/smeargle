@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { LayoutBox } from "./layout.js";
+import { renderIconSvg } from "./icons.js";
 import { resolveColor, type ResolvedScreen } from "./schema.js";
 
 function esc(str: string): string {
@@ -95,6 +96,25 @@ function renderNodeSvg(box: LayoutBox, screen: ResolvedScreen, baseDir: string):
     }
   } else if (node.type === "rawSvg") {
     parts.push(`  <g transform="translate(${x}, ${y})">${node.svg}</g>`);
+  } else if (node.type === "icon") {
+    const size = node.size ?? Math.min(w, h) ?? 16;
+    const color = resolveColor(node.color, screen.tokens) ?? "#e2e8f0";
+    const ix = x + (w - size) / 2;
+    const iy = y + (h - size) / 2;
+    const svg = renderIconSvg(node.name, {
+      size,
+      color,
+      strokeWidth: node.strokeWidth ?? 1.75,
+      x: ix,
+      y: iy,
+    });
+    if (svg) {
+      parts.push(`  ${svg}`);
+    } else {
+      parts.push(
+        `  <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#f43f5e" stroke-dasharray="3 2" rx="3" />`
+      );
+    }
   }
 
   for (const child of box.children) {

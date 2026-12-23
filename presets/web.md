@@ -36,6 +36,7 @@
    - **Affordances claires** : `:hover`, `:active` et `:focus-visible` distincts sur cartes cliquables, boutons et onglets (ex. bordure accent, légère élévation `translateY(-1px)`).
    - **Actions sensibles sans modale bloquante** : privilégier la confirmation inline sur le bouton (ex. « Relancer » → « Confirmer ? » avec retour automatique après 3 s).
    - **Mouvement sobre et rapide** : transitions `150ms–220ms` (`cubic-bezier(0.2, 0.8, 0.2, 1)`), pas d'animations permanentes gratuites, respect de `@media (prefers-reduced-motion: reduce)`.
+   - **Iconographie cohérente** : utiliser des icônes Lucide (`<i data-icon="refresh-cw" data-size="15"></i>` en web ou `type: icon` en YAML) plutôt que des emojis ou des SVG dessinés à la main.
    - **États vérifiables** : chaque état clé (repos, survol, confirmation, sélection d'item, mobile) est capturé dans `sheet.png` et les zones principales portent `data-smeargle-id`.
 
 ## Barème de gravité

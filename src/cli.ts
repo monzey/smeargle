@@ -8,6 +8,7 @@ import { getScreens, SpecSchema } from "./schema.js";
 import { computeLayout } from "./layout.js";
 import { renderContactSheetSvg, renderSvg, type ContactSheetItem } from "./svg.js";
 import { lintLayout, type LintIssue } from "./lint.js";
+import { listIcons } from "./icons.js";
 import { motionScreen, type MotionScreen } from "./motion.js";
 import { generateReport } from "./report.js";
 import {
@@ -23,7 +24,8 @@ const PRESETS_DIR = path.join(PACKAGE_ROOT, "presets");
 function usage(): never {
   console.error(`Usage:
   smeargle render <spec.yaml|json> --out <dir>
-  smeargle capture <prototype.html|url|proto.yaml|json> --out <dir> [--width 1440] [--height 900]
+  smeargle capture <prototype.html|url|proto.yaml|json> --out <dir> [--width 1440] [--height 900] [--inline]
+  smeargle icons [query]
   smeargle preset [name]
   smeargle report <run-dir>`);
   process.exit(1);
@@ -263,11 +265,13 @@ async function cmdCapture(args: string[]) {
 
   const absOut = path.resolve(outDir);
   fs.mkdirSync(absOut, { recursive: true });
+  const inlineIcons = args.includes("--inline");
 
   const result = await captureWebPrototype({
     name,
     htmlPath,
     url: targetUrl,
+    inlineIcons,
     defaultViewport,
     states,
   });
@@ -319,10 +323,25 @@ async function cmdCapture(args: string[]) {
   console.log(`  - lint.json  (${errors} erreurs, ${warnings} avertissements)`);
 }
 
+function cmdIcons(args: string[]) {
+  const query = args[0];
+  const matches = listIcons(query);
+  if (matches.length === 0) {
+    console.error(`Aucune icône Lucide trouvée pour "${query}".`);
+    process.exit(1);
+  }
+  const limit = query ? 80 : 40;
+  console.log(matches.slice(0, limit).join("\n"));
+  if (matches.length > limit) {
+    console.error(`... (${matches.length} icônes au total — affine avec: smeargle icons <mot-clé>)`);
+  }
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === "render") cmdRender(rest);
   else if (cmd === "capture") await cmdCapture(rest);
+  else if (cmd === "icons") cmdIcons(rest);
   else if (cmd === "preset") cmdPreset(rest);
   else if (cmd === "report") cmdReport(rest);
   else usage();

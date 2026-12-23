@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
+import { inlineIconsInHtml } from "./icons.js";
 import type { ContactSheetItem } from "./svg.js";
 
 const ViewportSchema = z.object({
@@ -556,11 +557,15 @@ export async function captureWebPrototype(options: {
   name: string;
   htmlPath?: string;
   url?: string;
+  inlineIcons?: boolean;
   defaultViewport: { width: number; height: number };
   states: WebState[];
 }): Promise<WebCaptureResult> {
   let targetUrl: string;
   let targetLabel: string;
+  let tempHtmlPath: string | null = null;
+  const preIssues: WebLintIssue[] = [];
+
   if (options.url) {
     targetUrl = options.url;
     targetLabel = options.url;
@@ -569,8 +574,32 @@ export async function captureWebPrototype(options: {
     if (!fs.existsSync(absHtml)) {
       throw new Error(`Fichier HTML introuvable: ${absHtml}`);
     }
-    targetUrl = pathToFileURL(absHtml).href;
     targetLabel = absHtml;
+    const rawHtml = fs.readFileSync(absHtml, "utf8");
+    const inlined = inlineIconsInHtml(rawHtml);
+    for (const missingName of inlined.missing) {
+      preIssues.push({
+        id: `icon:${missingName}`,
+        severity: "error",
+        rule: "unknown-icon",
+        message: `Icône Lucide inconnue "${missingName}". Utilise "smeargle icons <mot-clé>" pour trouver un nom valide.`,
+      });
+    }
+    if (inlined.replaced > 0) {
+      if (options.inlineIcons) {
+        fs.writeFileSync(absHtml, inlined.html, "utf8");
+        targetUrl = pathToFileURL(absHtml).href;
+      } else {
+        tempHtmlPath = path.join(
+          path.dirname(absHtml),
+          `.smeargle-tmp-${process.pid}-${crypto.randomBytes(3).toString("hex")}.html`
+        );
+        fs.writeFileSync(tempHtmlPath, inlined.html, "utf8");
+        targetUrl = pathToFileURL(tempHtmlPath).href;
+      }
+    } else {
+      targetUrl = pathToFileURL(absHtml).href;
+    }
   } else {
     throw new Error("Cible manquante: fournir htmlPath ou url.");
   }
@@ -578,7 +607,7 @@ export async function captureWebPrototype(options: {
   const cdp = new CdpPipeClient(browserBin);
 
   const capturedStates: WebCaptureResult["states"] = [];
-  const allIssues: WebLintIssue[] = [];
+  const allIssues: WebLintIssue[] = [...preIssues];
   let debugPngBuffer: Buffer | null = null;
 
   try {
@@ -724,6 +753,13 @@ export async function captureWebPrototype(options: {
     }
   } finally {
     await cdp.close();
+    if (tempHtmlPath) {
+      try {
+        fs.unlinkSync(tempHtmlPath);
+      } catch {
+        // ignore
+      }
+    }
   }
 
   return {
