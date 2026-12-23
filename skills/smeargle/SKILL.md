@@ -6,13 +6,16 @@ description: Concevoir et affiner une maquette visuelle (web, app lourde, DE, HU
 # Skill Smeargle — Boucle de maquettage visuel
 
 Ce skill orchestre la création d'une maquette en combinant :
-1. Le **mini-DSL YAML** validé par la CLI `smeargle`.
-2. Un **linter géométrique déterministe** (`lint.json`).
-3. Une **critique visuelle isolée** sur `render.png` + `debug.png`.
+1. **Deux moteurs complémentaires** :
+   - **Mode Statique (mini-DSL YAML → `smeargle render`)** : rapide, déterministe, multi-domaines (`web`, `desktop`, `de`, `game-hud`, `game-menu`), idéal pour cadrer le layout et explorer la DA.
+   - **Mode Prototype Web Interactif (HTML/CSS/JS → `smeargle capture`)** : recommandé pour les interfaces **web** dès qu'on veut de vraies micro-interactions (hover, animations de panels, confirmations inline sur boutons, filtres, sélection live) et un **handoff pack** directement exploitable par un agent exécuteur.
+2. Un **linter déterministe** (`lint.json`).
+3. Une **critique visuelle isolée** sur `render.png` / `sheet.png` + `debug.png`.
 
 ## Prérequis
 
-- CLI globale `smeargle` dans le `PATH` (`smeargle render`, `smeargle preset`, `smeargle report`).
+- CLI globale `smeargle` dans le `PATH` (`smeargle render`, `smeargle capture`, `smeargle preset`, `smeargle report`).
+- Pour `smeargle capture` : Chromium ou Chrome disponible dans le `PATH` (ou `SMEARGLE_BROWSER`).
 
 ## Grammaire du mini-DSL (V1)
 
@@ -104,6 +107,12 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
 
 1. **Cadrage & Direction Artistique (Phase 0)**
    - Lire le brief utilisateur, les fichiers UI/spec pertinents du dépôt courant et, s'il existe, `DESIGN.md` / `PRODUCT.md`.
+   - **En cas d'amélioration d'une interface existante**, consigner obligatoirement dans `brief.md` avant la première itération :
+     1. **Identité existante** : tokens CSS / couleurs / typo / framework UI déjà utilisés.
+     2. **Inventaire fonctionnel réel** : données affichées, endpoints/événements et actions réellement câblés (pour ne rien supprimer ni halluciner).
+     3. **Frictions UX observées** dans l'existant (empilement, modales bloquantes, manque de feedback, etc.).
+     4. **Capture « avant » (si l'app web tourne en local ou qu'une URL est fournie)** : exécuter `smeargle capture <url> --out <run-dir>/before`, observer `before/render.png` et `before/lint.json` pour diagnostiquer le rendu réel (et fournir `before/render.png` au critique visuel en référence avant/après).
+     5. **Points d'ancrage prod** : chemins exacts des fichiers/composants cibles (réutilisés ensuite dans `handoff.md`).
    - **Si l'utilisateur n'a pas de DA définie (ou demande des propositions)** : générer d'abord un spec multi-écrans `da-explore.yaml` contenant **3 variantes de DA** (chacune avec son bloc `tokens:` — ex. technique sombre, éditorial clair, contraste fort) sur le même écran-clé, rendre `sheet.png`, et faire choisir/mixer l'utilisateur avant de figer `tokens:` et de passer aux écrans complets.
    - Choisir un domaine et charger son preset via `smeargle preset <domaine>` (liste via `smeargle preset`).
    - Créer un dossier de run temporaire : `.smeargle/runs/<projet>/` (ou `/tmp/smeargle/<projet>/` pour ne pas polluer le dépôt), et y écrire `brief.md`.
@@ -147,3 +156,64 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
      smeargle report <run-dir>
      ```
    - Sinon, copier `iter-0N.yaml` vers `iter-0(N+1).yaml` et **patcher uniquement les blocs cités** (ne pas tout réécrire).
+
+---
+
+## Mode Prototype Web Interactif (`smeargle capture`)
+
+Utiliser ce mode pour les projets **web** quand l'utilisateur veut tester des comportements réels (survol, animations de panels, boutons à confirmation inline, sélection master-detail, filtres) ou fournir une référence précise à un agent exécuteur.
+
+### 1. Écrire le prototype autonome (`iter-0N.html`) et son scénario (`iter-0N.web.yaml`)
+
+- **Un seul fichier HTML autonome** (CSS avec variables `:root` pour les tokens + JS vanilla propre, aucune dépendance réseau obligatoire).
+- Annoter chaque zone et contrôle important avec `data-smeargle-id="..."` pour générer un `debug.png` exploitable par le critique visuel.
+- Soigner les micro-interactions :
+  - `:hover`, `:active`, `:focus-visible` cohérents et rapides (`150ms–220ms`, `cubic-bezier(0.2, 0.8, 0.2, 1)`).
+  - Confirmations inline sur les actions sensibles (clic 1 → « Confirmer ? », timeout 3 s, clic 2 → action + feedback visuel).
+  - Transitions fluides lors du changement d'élément dans un inspecteur/panel latéral.
+  - `@media (prefers-reduced-motion: reduce)`.
+- Déclarer les états à capturer dans `iter-0N.web.yaml` :
+
+```yaml
+name: mon-app-proto
+html: ./iter-0N.html
+viewport: { width: 1440, height: 900 }
+states:
+  - id: default
+    title: "Vue initiale"
+  - id: hover-card
+    title: "Survol carte"
+    actions:
+      - hover: '[data-smeargle-id="card-1"]'
+      - wait: 220
+  - id: confirm-action
+    title: "Confirmation inline"
+    actions:
+      - click: '[data-smeargle-id="btn-retry"]'
+      - wait: 220
+    expect:
+      selector: '[data-smeargle-id="btn-retry"]'
+      textIncludes: "Confirmer"
+  - id: mobile
+    title: "Mobile 390×844"
+    viewport: { width: 390, height: 844 }
+```
+
+### 2. Capturer, linter et critiquer
+
+```bash
+smeargle capture <run-dir>/iter-0N.web.yaml --out <run-dir>/iter-0N
+```
+
+- Corriger toute erreur dans `lint.json` (`console-error`, `js-exception`, `horizontal-overflow`, `expect-failed`, `broken-image`) avant d'appeler le critique visuel.
+- Lancer le **critique visuel isolé** sur `sheet.png` + `debug.png` (+ `states/<id>.png` si besoin) avec le preset `web`.
+- Itérer (max 3 à 4 tours) en patchant uniquement les blocs signalés.
+
+### 3. Produire le Handoff Pack (pour l'agent exécuteur)
+
+À la fin de la boucle, copier le meilleur prototype vers `<run-dir>/prototype.html`, ses visuels vers `<run-dir>/final.png` (et `sheet.png` si multi-états), puis écrire `<run-dir>/handoff.md` avec :
+1. **Tokens & motion** : variables CSS exactes, durées et courbes d'animation.
+2. **Comportements & micro-interactions** : liste numérotée des états vérifiés (hover, confirmation inline, panel transitions, raccourcis clavier).
+3. **Frontière prototype / prod** : indiquer explicitement à l'agent exécuteur de **reprendre le design, les tokens et les interactions**, d'**ignorer les données mockées**, et de **brancher sur les composants / API existants** du projet cible.
+
+Terminer par `smeargle report <run-dir>` (le rapport inclut automatiquement le lien vers `prototype.html` et le `handoff.md`).

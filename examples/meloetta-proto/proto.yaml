@@ -1,0 +1,32 @@
+name: meloetta-dashboard-proto
+html: ./prototype.html
+viewport:
+  width: 1440
+  height: 900
+states:
+  - id: default
+    title: "Vue initiale (MEL-42)"
+  - id: hover-and-select
+    title: "Sélection MEL-39 + survol"
+    actions:
+      - click: '[data-smeargle-id="attempt-card-2"]'
+      - hover: '[data-smeargle-id="attempt-card-1"]'
+      - wait: 240
+    expect:
+      selector: '[data-smeargle-id="inspector-header"]'
+      textIncludes: "MEL-39"
+  - id: confirm-retry
+    title: "Confirmation inline Relancer"
+    actions:
+      - click: '[data-smeargle-id="btn-retry-1"]'
+      - wait: 220
+    expect:
+      selector: '[data-smeargle-id="btn-retry-1"]'
+      textIncludes: "Confirmer"
+  - id: mobile
+    title: "Responsive mobile 390×844"
+    viewport:
+      width: 390
+      height: 844
+    actions:
+      - wait: 150

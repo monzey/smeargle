@@ -53,6 +53,9 @@ export function generateReport(runDir: string): string {
   const runName = path.basename(absRun);
   const briefPath = path.join(absRun, "brief.md");
   const brief = fs.existsSync(briefPath) ? fs.readFileSync(briefPath, "utf8") : "";
+  const handoffPath = path.join(absRun, "handoff.md");
+  const handoff = fs.existsSync(handoffPath) ? fs.readFileSync(handoffPath, "utf8") : "";
+  const hasPrototype = fs.existsSync(path.join(absRun, "prototype.html"));
 
   const cards = entries.map((name) => {
     const dir = path.join(absRun, name);
@@ -96,6 +99,12 @@ export function generateReport(runDir: string): string {
           .map((d) => d.name)
           .sort()
       : [];
+    const stateFiles = isMulti && fs.existsSync(path.join(dir, "states"))
+      ? fs
+          .readdirSync(path.join(dir, "states"))
+          .filter((f) => f.endsWith(".png"))
+          .sort()
+      : [];
 
     const visualsHtml = isMulti
       ? `<figure style="margin-bottom: 12px;">
@@ -110,6 +119,17 @@ export function generateReport(runDir: string): string {
                  <a class="badge" style="color: var(--muted); text-decoration: none;" href="${esc(name)}/screens/${esc(sid)}/debug.png">${esc(sid)} (debug)</a>`
             )
             .join("")}
+          ${stateFiles
+            .map((file) => {
+              const sid = file.slice(0, -4);
+              return `<a class="badge" style="color: var(--accent); text-decoration: none;" href="${esc(name)}/states/${esc(file)}">${esc(sid)}</a>`;
+            })
+            .join("")}
+          ${
+            stateFiles.length > 0 && fs.existsSync(path.join(dir, "debug.png"))
+              ? `<a class="badge" style="color: var(--muted); text-decoration: none;" href="${esc(name)}/debug.png">debug.png</a>`
+              : ""
+          }
         </div>`
       : `<div class="images">
           <figure>
@@ -177,9 +197,14 @@ export function generateReport(runDir: string): string {
 <body>
   <header>
     <h1>smeargle // ${esc(runName)}</h1>
-    <span class="muted">${entries.length} itération(s)</span>
+    <div class="badges">
+      ${hasPrototype ? `<a class="badge" style="color: var(--accent); text-decoration: none;" href="prototype.html">Ouvrir prototype.html ↗</a>` : ""}
+      ${handoff ? `<a class="badge" style="color: var(--text); text-decoration: none;" href="handoff.md">handoff.md</a>` : ""}
+      <span class="badge">${entries.length} itération(s)</span>
+    </div>
   </header>
   ${brief ? `<details><summary>Brief</summary><pre>${esc(brief)}</pre></details>` : ""}
+  ${handoff ? `<details><summary>Handoff (contrat agent exécuteur)</summary><pre>${esc(handoff)}</pre></details>` : ""}
   ${cards.length > 0 ? cards.join("\n") : `<p class="muted">Aucune itération trouvée dans ${esc(absRun)}.</p>`}
 </body>
 </html>`;

@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meloetta — Dashboard Opérationnel (Prototype)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #11121a;
+      --surface: #181a26;
+      --surface-2: #1f2232;
+      --surface-hover: #25293d;
+      --border: #2a2e42;
+      --border-strong: #3d4360;
+      --text: #f3f1fa;
+      --muted: #989eb8;
+      --accent: #c9b9ff;
+      --accent-soft: rgba(201, 185, 255, 0.14);
+      --info: #9dcaff;
+      --good: #8de5b5;
+      --warning: #f7d497;
+      --warning-soft: rgba(247, 212, 151, 0.16);
+      --failure: #ffabb8;
+      --failure-soft: rgba(255, 171, 184, 0.14);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --t-fast: 150ms;
+      --t-med: 220ms;
+      --font-sans: "DejaVu Sans", system-ui, -apple-system, sans-serif;
+      --font-mono: "FiraCode Nerd Font", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 13.5px/1.45 var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      background: rgba(24, 26, 38, 0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      font-size: 13px;
+      color: var(--accent);
+    }
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(201, 185, 255, 0.65);
+    }
+    .kpis {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .kpi {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .kpi strong { color: var(--text); font-family: var(--font-mono); font-size: 12px; }
+    .kpi.is-active strong { color: var(--info); }
+    .kpi.is-warn strong { color: var(--warning); }
+    .kpi.is-good strong { color: var(--good); }
+    .kpi.is-fail strong { color: var(--failure); }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .telemetry { font-family: var(--font-mono); font-size: 11.5px; }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(141, 229, 181, 0.12);
+      border: 1px solid rgba(141, 229, 181, 0.35);
+      color: var(--good);
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--good);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    /* Main Master-Detail */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+      gap: 18px;
+      padding: 18px 20px;
+      min-height: 0;
+    }
+
+    .col-queues {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .section-title {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    /* Cards */
+    .attempt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .attempt-card {
+      position: relative;
+      text-align: left;
+      width: 100%;
+      padding: 13px 15px 13px 17px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition:
+        transform var(--t-fast) var(--ease),
+        border-color var(--t-fast) var(--ease),
+        background-color var(--t-fast) var(--ease),
+        box-shadow var(--t-fast) var(--ease);
+    }
+    .attempt-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: transparent;
+      transition: background-color var(--t-fast) var(--ease);
+    }
+    .attempt-card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+    }
+    .attempt-card.is-selected {
+      background: var(--surface-2);
+      border-color: rgba(201, 185, 255, 0.55);
+      box-shadow: 0 0 0 1px rgba(201, 185, 255, 0.2), 0 10px 24px rgba(0, 0, 0, 0.3);
+    }
+    .attempt-card.is-selected::before { background: var(--accent); }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 5px;
+    }
+    .ticket-id {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .ticket-title {
+      font-weight: 600;
+      color: var(--text);
+      margin-left: 6px;
+    }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill-info { color: var(--info); background: rgba(157, 202, 255, 0.12); border-color: rgba(157, 202, 255, 0.28); }
+    .pill-good { color: var(--good); background: rgba(141, 229, 181, 0.12); border-color: rgba(141, 229, 181, 0.28); }
+    .pill-warn { color: var(--warning); background: var(--warning-soft); border-color: rgba(247, 212, 151, 0.35); }
+    .pill-fail { color: var(--failure); background: var(--failure-soft); border-color: rgba(255, 171, 184, 0.35); }
+
+    /* Retry Queue & Inline Confirm Button */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .retry-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      transition: background-color var(--t-fast) var(--ease);
+    }
+    .retry-row:last-child { border-bottom: 0; }
+    .retry-row:hover { background: rgba(255, 255, 255, 0.025); }
+    .retry-info { min-width: 0; }
+    .retry-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-family: var(--font-mono); }
+
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 112px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      transition:
+        background-color var(--t-fast) var(--ease),
+        border-color var(--t-fast) var(--ease),
+        color var(--t-fast) var(--ease),
+        transform var(--t-fast) var(--ease);
+    }
+    .btn-action:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-1px);
+    }
+    .btn-action:active { transform: translateY(0); }
+    .btn-action.is-confirming {
+      background: var(--warning-soft);
+      border-color: var(--warning);
+      color: var(--warning);
+      box-shadow: 0 0 0 3px rgba(247, 212, 151, 0.14);
+    }
+    .btn-action.is-done {
+      background: rgba(141, 229, 181, 0.15);
+      border-color: var(--good);
+      color: var(--good);
+    }
+    .btn-danger:hover {
+      background: var(--failure-soft);
+      border-color: var(--failure);
+      color: var(--failure);
+    }
+    .btn-danger.is-confirming {
+      background: var(--failure-soft);
+      border-color: var(--failure);
+      color: var(--failure);
+      box-shadow: 0 0 0 3px rgba(255, 171, 184, 0.16);
+    }
+
+    /* Recent Results */
+    .filters {
+      display: flex;
+      gap: 6px;
+    }
+    .filter-btn {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      color: var(--muted);
+      border: 1px solid transparent;
+      transition: all var(--t-fast) var(--ease);
+    }
+    .filter-btn:hover { color: var(--text); background: var(--surface-2); }
+    .filter-btn.is-active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: rgba(201, 185, 255, 0.35);
+    }
+
+    .result-row {
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      transition: background-color var(--t-fast) var(--ease);
+    }
+    .result-row:last-child { border-bottom: 0; }
+    .result-row:hover { background: var(--surface-hover); }
+    .result-row.is-selected { background: var(--surface-2); }
+    .result-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .result-time { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+
+    /* Right Inspector */
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+      align-self: stretch;
+    }
+    .inspector-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: panelSwap var(--t-med) var(--ease);
+    }
+    @keyframes panelSwap {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .insp-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .insp-title { margin: 4px 0 0; font-size: 16px; font-weight: 700; }
+    .insp-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .link-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--info);
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      text-decoration: none;
+      transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+    }
+    .link-chip:hover { border-color: var(--info); transform: translateY(-1px); }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .metric-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+    }
+    .metric-label { font-size: 11px; color: var(--muted); }
+    .metric-val { font-family: var(--font-mono); font-size: 14px; font-weight: 700; margin-top: 3px; }
+
+    .git-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .git-branch { color: var(--accent); margin-bottom: 6px; font-weight: 600; }
+    .git-file { color: var(--muted); display: flex; justify-content: space-between; padding: 2px 0; }
+    .git-diff-add { color: var(--good); }
+
+    .timeline {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .timeline li {
+      display: flex;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .tl-time { font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); min-width: 44px; }
+
+    .insp-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: var(--surface-2);
+      border: 1px solid var(--good);
+      color: var(--good);
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease);
+    }
+    .toast.is-visible { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; padding: 14px; }
+      .topbar { padding: 10px 14px; }
+      .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar" data-smeargle-id="topbar">
+    <div class="brand" data-smeargle-id="brand">
+      <span class="brand-dot"></span>
+      MELOETTA
+    </div>
+    <div class="kpis" data-smeargle-id="kpi-strip">
+      <span class="kpi is-active">Actifs <strong>2</strong></span>
+      <span class="kpi is-warn">Relances <strong>2</strong></span>
+      <span class="kpi is-good">PR prêtes <strong>3</strong></span>
+      <span class="kpi is-fail">Échecs <strong>1</strong></span>
+    </div>
+    <div class="topbar-right">
+      <span class="telemetry" data-smeargle-id="telemetry">412k tok · moy. 4m18s</span>
+      <span class="live-pill" data-smeargle-id="live-status"><span class="live-dot"></span>En direct</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="col-queues" data-smeargle-id="queues-column">
+      <div>
+        <div class="section-head">
+          <span class="section-title">Tentatives actives (2)</span>
+        </div>
+        <div class="attempt-list">
+          <button class="attempt-card is-selected" data-ticket="MEL-42" data-smeargle-id="attempt-card-1">
+            <div class="card-top">
+              <div><span class="ticket-id">MEL-42</span><span class="ticket-title">Support capture CDP multi-états dans Smeargle</span></div>
+              <span class="pill pill-info">Codex · Exécution</span>
+            </div>
+            <div class="card-meta">
+              <span>branche feat/web-capture</span>
+              <span>·</span>
+              <span>128k tok</span>
+              <span>·</span>
+              <span>03:14</span>
+            </div>
+          </button>
+
+          <button class="attempt-card" data-ticket="MEL-39" data-smeargle-id="attempt-card-2">
+            <div class="card-top">
+              <div><span class="ticket-id">MEL-39</span><span class="ticket-title">Retry exponentiel sur timeouts webhook GitHub</span></div>
+              <span class="pill pill-info">Antigravity · Tests</span>
+            </div>
+            <div class="card-meta">
+              <span>branche fix/webhook-backoff</span>
+              <span>·</span>
+              <span>84k tok</span>
+              <span>·</span>
+              <span>01:52</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-head">
+          <span class="section-title">Relances planifiées (2)</span>
+        </div>
+        <div class="panel" data-smeargle-id="retry-panel">
+          <div class="retry-row">
+            <div class="retry-info">
+              <div><span class="ticket-id">MEL-37</span><span class="ticket-title">Flaky test CI sur Nix build</span></div>
+              <div class="retry-sub">Tentative #2 dans 01:45 · échec précédent: timeout buildNpmPackage</div>
+            </div>
+            <button class="btn-action" data-confirm-btn data-idle="Relancer" data-confirm="Confirmer ?" data-done="Relancé ✓" data-toast="Relance déclenchée pour MEL-37" data-smeargle-id="btn-retry-1">Relancer</button>
+          </div>
+          <div class="retry-row">
+            <div class="retry-info">
+              <div><span class="ticket-id">MEL-35</span><span class="ticket-title">Mise à jour lockfile nixpkgs-unstable</span></div>
+              <div class="retry-sub">Tentative #3 dans 04:10 · échec précédent: rate-limit API GitHub</div>
+            </div>
+            <button class="btn-action" data-confirm-btn data-idle="Relancer" data-confirm="Confirmer ?" data-done="Relancé ✓" data-toast="Relance déclenchée pour MEL-35" data-smeargle-id="btn-retry-2">Relancer</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-head">
+          <span class="section-title">Derniers résultats</span>
+          <div class="filters" data-smeargle-id="result-filters">
+            <button class="filter-btn is-active" data-filter="all">Tous</button>
+            <button class="filter-btn" data-filter="good">PR prêtes</button>
+            <button class="filter-btn" data-filter="fail">Échecs</button>
+          </div>
+        </div>
+        <div class="panel" data-smeargle-id="results-panel">
+          <button class="result-row" data-ticket="MEL-41" data-status="good" data-smeargle-id="result-row-1">
+            <span class="ticket-id">MEL-41</span>
+            <span class="result-name">Planche contact sheet.png multi-écrans</span>
+            <span class="pill pill-good">PR #118 prête</span>
+            <span class="result-time">il y a 12m</span>
+          </button>
+          <button class="result-row" data-ticket="MEL-38" data-status="fail" data-smeargle-id="result-row-2">
+            <span class="ticket-id">MEL-38</span>
+            <span class="result-name">Export PDF du rapport d'itération</span>
+            <span class="pill pill-fail">CI échouée</span>
+            <span class="result-time">il y a 38m</span>
+          </button>
+          <button class="result-row" data-ticket="MEL-36" data-status="good" data-smeargle-id="result-row-3">
+            <span class="ticket-id">MEL-36</span>
+            <span class="result-name">Validation Zod des tokens couleur</span>
+            <span class="pill pill-good">PR #115 prête</span>
+            <span class="result-time">il y a 1h</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector" data-smeargle-id="inspector-panel">
+      <div class="inspector-body" id="inspector-content"></div>
+      <div class="insp-footer">
+        <span style="font-size: 12px; color: var(--muted);">Inspecteur non bloquant</span>
+        <button class="btn-action btn-danger" data-confirm-btn data-idle="Arrêter" data-confirm="Confirmer l'arrêt ?" data-done="Arrêté" data-toast="Tentative interrompue" data-smeargle-id="btn-stop-attempt">Arrêter</button>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const TICKETS = {
+      "MEL-42": {
+        id: "MEL-42",
+        title: "Support capture CDP multi-états dans Smeargle",
+        status: "En cours · Codex",
+        pillClass: "pill-info",
+        pr: "#121 (draft)",
+        ci: "CI en attente",
+        tokensIn: "92.4k",
+        tokensOut: "35.6k",
+        duration: "03:14",
+        branch: "feat/web-capture",
+        files: [
+          ["src/web.ts", "+340"],
+          ["src/cli.ts", "+118"],
+          ["skills/smeargle/SKILL.md", "+64"]
+        ],
+        timeline: [
+          ["22:34", "Lint DOM exécuté sur 4 états (0 erreur)"],
+          ["22:33", "Implémentation client CDP sur pipe stdio"],
+          ["22:31", "Workspace isolé initialisé sur /tmp/meloetta"]
+        ]
+      },
+      "MEL-39": {
+        id: "MEL-39",
+        title: "Retry exponentiel sur timeouts webhook GitHub",
+        status: "Tests · Antigravity",
+        pillClass: "pill-info",
+        pr: "#120 (draft)",
+        ci: "3/4 checks OK",
+        tokensIn: "61.2k",
+        tokensOut: "22.8k",
+        duration: "01:52",
+        branch: "fix/webhook-backoff",
+        files: [
+          ["src/github/retry.ts", "+78"],
+          ["test/retry.test.ts", "+52"]
+        ],
+        timeline: [
+          ["22:35", "Suite de tests unitaires lancée (14/14 OK)"],
+          ["22:34", "Ajout jitter + plafond 300s sur backoff"],
+          ["22:33", "Analyse des logs d'échec webhook"]
+        ]
+      },
+      "MEL-41": {
+        id: "MEL-41",
+        title: "Planche contact sheet.png multi-écrans",
+        status: "PR #118 prête",
+        pillClass: "pill-good",
+        pr: "#118",
+        ci: "CI verte",
+        tokensIn: "54.1k",
+        tokensOut: "18.3k",
+        duration: "02:47",
+        branch: "feat/contact-sheet",
+        files: [["src/svg.ts", "+96"], ["src/report.ts", "+34"]],
+        timeline: [
+          ["22:22", "PR #118 ouverte et CI validée"],
+          ["22:20", "Rendu multi-écrans vérifié sans régression"]
+        ]
+      },
+      "MEL-38": {
+        id: "MEL-38",
+        title: "Export PDF du rapport d'itération",
+        status: "CI échouée",
+        pillClass: "pill-fail",
+        pr: "#116",
+        ci: "1 check en échec",
+        tokensIn: "110.5k",
+        tokensOut: "41.0k",
+        duration: "05:11",
+        branch: "feat/report-pdf",
+        files: [["src/report.ts", "+62"]],
+        timeline: [
+          ["21:58", "Échec CI : police DejaVu manquante dans le conteneur"],
+          ["21:55", "PR #116 publiée"]
+        ]
+      },
+      "MEL-36": {
+        id: "MEL-36",
+        title: "Validation Zod des tokens couleur",
+        status: "PR #115 prête",
+        pillClass: "pill-good",
+        pr: "#115",
+        ci: "CI verte",
+        tokensIn: "31.0k",
+        tokensOut: "11.4k",
+        duration: "01:40",
+        branch: "fix/zod-colors",
+        files: [["src/schema.ts", "+28"]],
+        timeline: [["21:30", "PR #115 validée et prête à merger"]]
+      }
+    };
+
+    const inspectorEl = document.getElementById("inspector-content");
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("is-visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("is-visible"), 2400);
+    }
+
+    function renderInspector(ticketId) {
+      const t = TICKETS[ticketId];
+      if (!t) return;
+      inspectorEl.style.animation = "none";
+      void inspectorEl.offsetHeight;
+      inspectorEl.style.animation = "";
+
+      inspectorEl.innerHTML = `
+        <div class="insp-head" data-smeargle-id="inspector-header">
+          <div>
+            <span class="ticket-id">${t.id}</span>
+            <h2 class="insp-title">${t.title}</h2>
+          </div>
+          <span class="pill ${t.pillClass}">${t.status}</span>
+        </div>
+        <div class="insp-links">
+          <a class="link-chip" href="#issue">Issue ${t.id} ↗</a>
+          <a class="link-chip" href="#pr">PR ${t.pr} ↗</a>
+          <a class="link-chip" href="#ci">${t.ci}</a>
+        </div>
+        <div class="metrics-grid" data-smeargle-id="inspector-metrics">
+          <div class="metric-box"><div class="metric-label">Tokens entrée</div><div class="metric-val">${t.tokensIn}</div></div>
+          <div class="metric-box"><div class="metric-label">Tokens sortie</div><div class="metric-val">${t.tokensOut}</div></div>
+          <div class="metric-box"><div class="metric-label">Durée</div><div class="metric-val">${t.duration}</div></div>
+        </div>
+        <div class="git-box" data-smeargle-id="inspector-git">
+          <div class="git-branch">⎇ ${t.branch}</div>
+          ${t.files.map(([f, d]) => `<div class="git-file"><span>${f}</span><span class="git-diff-add">${d}</span></div>`).join("")}
+        </div>
+        <div data-smeargle-id="inspector-timeline">
+          <div class="section-title" style="margin-bottom: 8px;">Activité récente</div>
+          <ul class="timeline">
+            ${t.timeline.map(([time, text]) => `<li><span class="tl-time">${time}</span><span>${text}</span></li>`).join("")}
+          </ul>
+        </div>
+      `;
+    }
+
+    // Selection master-detail
+    document.querySelectorAll("[data-ticket]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-ticket]").forEach((b) => b.classList.remove("is-selected"));
+        btn.classList.add("is-selected");
+        renderInspector(btn.dataset.ticket);
+      });
+    });
+
+    // Inline confirmation buttons
+    document.querySelectorAll("[data-confirm-btn]").forEach((btn) => {
+      let timer = null;
+      btn.addEventListener("click", () => {
+        if (btn.classList.contains("is-done")) return;
+        if (!btn.classList.contains("is-confirming")) {
+          btn.classList.add("is-confirming");
+          btn.textContent = btn.dataset.confirm;
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            btn.classList.remove("is-confirming");
+            btn.textContent = btn.dataset.idle;
+          }, 3000);
+        } else {
+          clearTimeout(timer);
+          btn.classList.remove("is-confirming");
+          btn.classList.add("is-done");
+          btn.textContent = btn.dataset.done;
+          showToast(btn.dataset.toast);
+        }
+      });
+    });
+
+    // Filter results
+    document.querySelectorAll("[data-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-filter]").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        const mode = btn.dataset.filter;
+        document.querySelectorAll(".result-row").forEach((row) => {
+          row.style.display = mode === "all" || row.dataset.status === mode ? "" : "none";
+        });
+      });
+    });
+
+    renderInspector("MEL-42");
+  </script>
+</body>
+</html>
