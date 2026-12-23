@@ -1,0 +1,160 @@
+name: sample-dashboard
+preset: web
+tokens:
+  colors:
+    bg: "#0b1020"
+    surface: "#141b2d"
+    surfaceAlt: "#1c2540"
+    border: "#2a3554"
+    text: "#e2e8f0"
+    muted: "#94a3b8"
+    accent: "#38bdf8"
+    ok: "#34d399"
+canvas:
+  width: 1280
+  height: 720
+  bg: $bg
+  p: 24
+  gap: 16
+  children:
+    - id: header
+      type: row
+      h: 56
+      p: [0, 20]
+      bg: $surface
+      border: { color: $border, width: 1 }
+      radius: 10
+      align: center
+      justify: between
+      children:
+        - id: brand
+          type: text
+          content: "smeargle // sample"
+          size: 18
+          weight: bold
+          color: $text
+        - id: status-pill
+          type: box
+          p: [6, 12]
+          bg: $surfaceAlt
+          radius: 999
+          children:
+            - id: status-text
+              type: text
+              content: "ONLINE"
+              size: 12
+              weight: bold
+              font: mono
+              color: $ok
+    - id: body
+      type: row
+      flex: 1
+      gap: 16
+      children:
+        - id: sidebar
+          type: col
+          w: 240
+          p: 16
+          gap: 12
+          bg: $surface
+          border: { color: $border, width: 1 }
+          radius: 10
+          children:
+            - id: nav-title
+              type: text
+              content: "NAVIGATION"
+              size: 11
+              weight: bold
+              color: $muted
+            - id: nav-overview
+              type: box
+              p: [10, 12]
+              bg: $surfaceAlt
+              radius: 8
+              children:
+                - id: nav-overview-label
+                  type: text
+                  content: "Vue d'ensemble"
+                  size: 14
+                  weight: medium
+                  color: $accent
+            - id: nav-runs
+              type: box
+              p: [10, 12]
+              radius: 8
+              children:
+                - id: nav-runs-label
+                  type: text
+                  content: "Itérations"
+                  size: 14
+                  color: $text
+        - id: main
+          type: col
+          flex: 1
+          gap: 16
+          children:
+            - id: kpi-row
+              type: row
+              h: 120
+              gap: 16
+              children:
+                - id: kpi-1
+                  type: col
+                  flex: 1
+                  p: 16
+                  gap: 8
+                  bg: $surface
+                  border: { color: $border, width: 1 }
+                  radius: 10
+                  children:
+                    - id: kpi-1-label
+                      type: text
+                      content: "Itérations"
+                      size: 12
+                      color: $muted
+                    - id: kpi-1-val
+                      type: text
+                      content: "3"
+                      size: 32
+                      weight: bold
+                      color: $text
+                - id: kpi-2
+                  type: col
+                  flex: 1
+                  p: 16
+                  gap: 8
+                  bg: $surface
+                  border: { color: $border, width: 1 }
+                  radius: 10
+                  children:
+                    - id: kpi-2-label
+                      type: text
+                      content: "Erreurs lint"
+                      size: 12
+                      color: $muted
+                    - id: kpi-2-val
+                      type: text
+                      content: "0"
+                      size: 32
+                      weight: bold
+                      color: $ok
+            - id: preview-card
+              type: col
+              flex: 1
+              p: 20
+              gap: 12
+              bg: $surface
+              border: { color: $border, width: 1 }
+              radius: 10
+              children:
+                - id: preview-title
+                  type: text
+                  content: "Zone principale"
+                  size: 16
+                  weight: bold
+                  color: $text
+                - id: preview-desc
+                  type: text
+                  content: "Ce fichier valide le calcul de layout Yoga, le word-wrap automatique, le rendu SVG/PNG et le linter géométrique."
+                  size: 14
+                  color: $muted
