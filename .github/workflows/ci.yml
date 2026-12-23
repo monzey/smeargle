@@ -25,3 +25,6 @@ jobs:
       - run: node dist/cli.js preset
       - run: node dist/cli.js render examples/sample.yaml --out /tmp/smeargle-check-single
       - run: node dist/cli.js render examples/multi-screen.yaml --out /tmp/smeargle-check-multi
+      - run: node dist/cli.js render examples/motion.yaml --out /tmp/check-motion/iter-01
+      - run: node dist/cli.js report /tmp/check-motion
+      - run: node tests/motion.mjs /tmp/check-motion

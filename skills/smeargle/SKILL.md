@@ -65,6 +65,26 @@ screens:
 
 En mode `screens:`, `smeargle render` génère `sheet.svg` / `sheet.png` (planche contact) ainsi que `screens/<id>/render.png` et `debug.png` pour chaque écran.
 
+### Transitions interactives
+
+Pour comparer deux états, donne des identifiants stables aux nœuds communs et
+ajoute une liste `transitions` à la racine avec `screens` (voir `examples/motion.yaml`).
+
+```yaml
+transitions:
+  - { id: show-empty, from: ops, to: empty, duration: 240, easing: ease-out, interruptible: true }
+```
+
+Utilise un `id` unique par transition et des écrans existants pour `from` et `to`.
+Les trois derniers champs montrent les valeurs par défaut. La durée est en ms
+et la courbe accepte aussi `ease-in`, `ease-in-out`, `linear` ou `spring`.
+
+Conserve `sheet.png` pour la critique visuelle et `transitions.json` pour
+`smeargle report <run-dir>`. Dans **Aperçu Motion (interactif)** de `report.html`,
+sélectionne la transition, teste **Play** et **Reverse** à 1x puis à 0.5x ou 0.25x.
+Vérifie les déplacements, changements d’échelle et d’opacité des nœuds communs,
+les fondus des autres nœuds et l’inversion en plein mouvement si elle est activée.
+
 ### Primitives de nœud
 
 Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi-latency`).

@@ -1,0 +1,34 @@
+name: Bibliothèque
+screens:
+  - id: closed
+    canvas:
+      width: 640
+      height: 320
+      children:
+        - type: stack
+          id: page
+          w: full
+          h: full
+          children:
+            - &title { type: text, id: title, content: Ma bibliothèque, size: 23, weight: bold, offset: [32, 30] }
+            - { type: box, id: cover, w: 156, h: 190, offset: [32, 88], bg: "#38bdb1", radius: 12 }
+            - { type: text, id: hint, content: Afficher les détails →, offset: [220, 160] }
+            - { type: box, id: drawer, w: 34, h: 320, anchor: top-right, bg: "#293654", opacity: 0.45 }
+  - id: open
+    canvas:
+      width: 640
+      height: 320
+      children:
+        - type: stack
+          id: page
+          w: full
+          h: full
+          children:
+            - *title
+            - { type: box, id: cover, w: 120, h: 146, offset: [96, 100], bg: "#38bdb1", radius: 12 }
+            - { type: box, id: drawer, w: 288, h: 320, anchor: top-right, bg: "#293654" }
+            - { type: text, id: book, content: Les villes invisibles, size: 21, weight: bold, offset: [380, 40] }
+            - { type: text, id: author, content: Italo Calvino · 1972, offset: [380, 82], color: "#b2c2e0" }
+transitions:
+  - { id: open-drawer, from: closed, to: open, duration: 320, easing: spring }
+  - { id: close-drawer, from: open, to: closed, easing: ease-in-out, interruptible: false }

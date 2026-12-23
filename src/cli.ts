@@ -8,6 +8,7 @@ import { getScreens, SpecSchema } from "./schema.js";
 import { computeLayout } from "./layout.js";
 import { renderContactSheetSvg, renderSvg, type ContactSheetItem } from "./svg.js";
 import { lintLayout, type LintIssue } from "./lint.js";
+import { motionScreen, type MotionScreen } from "./motion.js";
 import { generateReport } from "./report.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -62,6 +63,8 @@ function cmdRender(args: string[]) {
   const absOut = path.resolve(outDir);
   fs.mkdirSync(absOut, { recursive: true });
 
+  const motionPath = path.join(absOut, "transitions.json");
+  fs.rmSync(motionPath, { force: true });
   if (spec.canvas) {
     const screen = screens[0];
     const boxes = computeLayout(screen);
@@ -94,6 +97,8 @@ function cmdRender(args: string[]) {
   const seenScreenIds = new Set<string>();
   const sheetItems: ContactSheetItem[] = [];
 
+  const motionIds = new Set(spec.transitions?.flatMap(t => [t.from, t.to]));
+  const motionScreens: MotionScreen[] = [];
   for (const screen of screens) {
     if (seenScreenIds.has(screen.id)) {
       allIssues.push({
@@ -107,6 +112,7 @@ function cmdRender(args: string[]) {
     seenScreenIds.add(screen.id);
 
     const boxes = computeLayout(screen);
+    if (motionIds.has(screen.id)) motionScreens.push(motionScreen(screen, boxes, baseDir));
     const issues = lintLayout(screen, boxes, true);
     allIssues.push(...issues);
 
@@ -131,6 +137,9 @@ function cmdRender(args: string[]) {
     });
   }
 
+  if (motionScreens.length) {
+    fs.writeFileSync(motionPath, JSON.stringify({ transitions: spec.transitions, screens: motionScreens }));
+  }
   const sheetSvg = renderContactSheetSvg(spec.name, sheetItems);
   fs.writeFileSync(path.join(absOut, "sheet.svg"), sheetSvg, "utf8");
   fs.writeFileSync(path.join(absOut, "sheet.png"), renderPng(sheetSvg));

@@ -84,3 +84,35 @@ smeargle preset web
 # Générer un rapport HTML comparant toutes les itérations d'un run
 smeargle report runs/mon-projet
 ```
+
+### Prévisualiser une transition
+
+Dans une spec multi-écrans, ajoute `transitions` au même niveau que `screens`.
+Chaque transition a un identifiant unique. `from` et `to` désignent deux écrans existants.
+
+```yaml
+transitions:
+  - id: open-drawer
+    from: closed
+    to: open
+    duration: 320
+    easing: spring
+    interruptible: true
+```
+
+La durée est positive, en millisecondes (240 par défaut). Les courbes disponibles
+sont `ease-out` (par défaut), `ease-in`, `ease-in-out`, `linear` et `spring`.
+Réutilise le même `id` pour animer la position, la taille et l’opacité d’un nœud.
+Les éléments propres à un écran apparaissent ou disparaissent en fondu.
+
+```sh
+smeargle render examples/motion.yaml --out runs/motion/iter-01
+smeargle report runs/motion
+```
+
+Le rendu conserve `sheet.png` et écrit les calques SVG et leurs boîtes dans
+`transitions.json`. Ouvre `runs/motion/report.html` directement dans un navigateur.
+Dans **Aperçu Motion (interactif)**, choisis une transition et une vitesse
+(1x, 0.5x ou 0.25x). Alterne **Play** et **Reverse** en cours de lecture pour
+tester l’interruption. Avec `interruptible: false`, les commandes de direction
+restent verrouillées jusqu’à la fin du mouvement. La valeur par défaut est `true`.

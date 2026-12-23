@@ -1,3 +1,4 @@
+import { initMotion, type MotionData } from "./motion.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -73,6 +74,21 @@ export function generateReport(runDir: string): string {
         : `<p class="muted">Aucune anomalie critique enregistrée.</p>`;
 
     const isMulti = fs.existsSync(path.join(dir, "sheet.png"));
+    const motion = isMulti && readJson<MotionData>(path.join(dir, "transitions.json"));
+    const motionHtml = motion && motion.transitions?.length ? `
+      <section class="motion">
+        <h3>Aperçu Motion (interactif)</h3>
+        <div class="badges">
+          <select aria-label="Transition"></select>
+          <button>Play</button><button>Reverse</button>
+          <select aria-label="Vitesse">
+            <option value="1">1x</option><option value="0.5">0.5x</option><option value="0.25">0.25x</option>
+          </select>
+        </div>
+        <svg role="img" aria-label="Animation de la transition"></svg>
+        <script type="application/json">${JSON.stringify(motion).replace(/</g, "\\u003c")}</script>
+        <script>(${initMotion.toString()})(document.currentScript.parentElement)</script>
+      </section>` : "";
     const screenDirs = isMulti && fs.existsSync(path.join(dir, "screens"))
       ? fs
           .readdirSync(path.join(dir, "screens"), { withFileTypes: true })
@@ -117,6 +133,7 @@ export function generateReport(runDir: string): string {
       </div>
       ${review?.summary ? `<p class="summary">${esc(review.summary)}</p>` : ""}
       ${visualsHtml}
+      ${motionHtml}
       ${issuesHtml}
     </section>`;
   });
@@ -142,6 +159,10 @@ export function generateReport(runDir: string): string {
     figure { margin: 0; }
     figcaption { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
     img { width: 100%; border-radius: 6px; border: 1px solid var(--border); display: block; }
+    .motion .badges { flex-wrap: wrap; }
+    .motion button, .motion select { max-width: 100%; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+    .motion button:disabled { cursor: wait; }
+    .motion svg { display: block; width: 100%; max-height: 65vh; margin: 12px auto; overflow: hidden; }
     .issues { margin: 8px 0 0; padding-left: 18px; }
     .issues li { margin-bottom: 6px; }
     .sev { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; }

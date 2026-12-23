@@ -166,16 +166,51 @@ export const ScreenSchema = z.object({
   canvas: CanvasSchema,
 });
 
+const TransitionSchema = z.object({
+  id: z.string().min(1),
+  from: z.string().min(1),
+  to: z.string().min(1),
+  duration: z.number().finite().positive().default(240),
+  easing: z.enum(["ease-out", "ease-in", "ease-in-out", "linear", "spring"]).default("ease-out"),
+  interruptible: z.boolean().default(true),
+});
+
+export type Transition = z.infer<typeof TransitionSchema>;
+
 export const SpecSchema = z
   .object({
     name: z.string().min(1),
     preset: z.enum(["web", "desktop", "de", "game-hud", "game-menu"]).default("web"),
     tokens: TokensSchema.default({}),
     canvas: CanvasSchema.optional(),
+    transitions: z.array(TransitionSchema).optional(),
     screens: z.array(ScreenSchema).min(1).optional(),
   })
   .refine((s) => Boolean(s.canvas) !== Boolean(s.screens), {
     message: 'Un spec doit définir soit "canvas" (écran unique), soit "screens" (multi-écrans), mais pas les deux.',
+  })
+  .superRefine(({ screens, transitions }, ctx) => {
+    if (!transitions) return;
+    if (!screens) {
+      ctx.addIssue({ code: "custom", path: ["transitions"], message: "transitions requiert screens." });
+      return;
+    }
+    const ids = new Set(screens.map(screen => screen.id));
+    if (ids.size !== screens.length) {
+      ctx.addIssue({ code: "custom", path: ["screens"], message: "Identifiants d’écran dupliqués." });
+    }
+    const seen = new Set<string>();
+    transitions.forEach((transition, index) => {
+      if (seen.has(transition.id)) {
+        ctx.addIssue({ code: "custom", path: ["transitions", index, "id"], message: "Transition dupliquée." });
+      }
+      seen.add(transition.id);
+      for (const key of ["from", "to"] as const) {
+        if (!ids.has(transition[key])) {
+          ctx.addIssue({ code: "custom", path: ["transitions", index, key], message: "Écran inconnu : " + transition[key] });
+        }
+      }
+    });
   });
 
 export type Spec = z.infer<typeof SpecSchema>;
