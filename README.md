@@ -73,8 +73,9 @@ L'agent lit le contexte du projet, charge le preset adapté (`smeargle preset <d
 ### En ligne de commande directement
 
 ```bash
-# Rendre une maquette (produit render.svg, render.png, debug.svg, debug.png, lint.json)
+# Rendre une maquette (écran unique -> render.svg/png, multi-écrans -> sheet.svg/png + screens/<id>/)
 smeargle render examples/sample.yaml --out runs/sample
+smeargle render examples/multi-screen.yaml --out runs/multi
 
 # Lister ou afficher un preset de critique visuelle
 smeargle preset

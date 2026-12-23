@@ -142,23 +142,74 @@ export const TokensSchema = z.object({
   monoFont: z.string().default("FiraCode Nerd Font"),
 });
 
-export const SpecSchema = z.object({
-  name: z.string().min(1),
-  preset: z.enum(["web", "desktop", "de", "game-hud", "game-menu"]).default("web"),
-  tokens: TokensSchema.default({}),
-  canvas: z.object({
-    width: z.number().positive(),
-    height: z.number().positive(),
-    bg: z.string().default("#0f172a"),
-    backdrop: z.string().optional(),
-    direction: z.enum(["col", "row"]).default("col"),
-    p: PaddingSchema.optional(),
-    gap: z.number().nonnegative().optional(),
-    children: z.array(NodeSchema),
-  }),
+export const PartialTokensSchema = z.object({
+  colors: z.record(z.string(), z.string()).optional(),
+  font: z.string().optional(),
+  monoFont: z.string().optional(),
 });
 
+export const CanvasSchema = z.object({
+  width: z.number().positive(),
+  height: z.number().positive(),
+  bg: z.string().default("#0f172a"),
+  backdrop: z.string().optional(),
+  direction: z.enum(["col", "row"]).default("col"),
+  p: PaddingSchema.optional(),
+  gap: z.number().nonnegative().optional(),
+  children: z.array(NodeSchema),
+});
+
+export const ScreenSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().optional(),
+  tokens: PartialTokensSchema.optional(),
+  canvas: CanvasSchema,
+});
+
+export const SpecSchema = z
+  .object({
+    name: z.string().min(1),
+    preset: z.enum(["web", "desktop", "de", "game-hud", "game-menu"]).default("web"),
+    tokens: TokensSchema.default({}),
+    canvas: CanvasSchema.optional(),
+    screens: z.array(ScreenSchema).min(1).optional(),
+  })
+  .refine((s) => Boolean(s.canvas) !== Boolean(s.screens), {
+    message: 'Un spec doit définir soit "canvas" (écran unique), soit "screens" (multi-écrans), mais pas les deux.',
+  });
+
 export type Spec = z.infer<typeof SpecSchema>;
+export type CanvasSpec = z.infer<typeof CanvasSchema>;
+
+export interface ResolvedScreen {
+  id: string;
+  title: string;
+  tokens: Spec["tokens"];
+  canvas: CanvasSpec;
+}
+
+export function getScreens(spec: Spec): ResolvedScreen[] {
+  if (spec.canvas) {
+    return [
+      {
+        id: "main",
+        title: spec.name,
+        tokens: spec.tokens,
+        canvas: spec.canvas,
+      },
+    ];
+  }
+  return (spec.screens ?? []).map((scr) => ({
+    id: scr.id,
+    title: scr.title ?? scr.id,
+    tokens: {
+      colors: { ...spec.tokens.colors, ...(scr.tokens?.colors ?? {}) },
+      font: scr.tokens?.font ?? spec.tokens.font,
+      monoFont: scr.tokens?.monoFont ?? spec.tokens.monoFont,
+    },
+    canvas: scr.canvas,
+  }));
+}
 
 export function resolveColor(value: string | undefined, tokens: Spec["tokens"]): string | undefined {
   if (!value) return undefined;

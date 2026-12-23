@@ -4,10 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { Resvg } from "@resvg/resvg-js";
-import { SpecSchema } from "./schema.js";
+import { getScreens, SpecSchema } from "./schema.js";
 import { computeLayout } from "./layout.js";
-import { renderSvg } from "./svg.js";
-import { lintLayout } from "./lint.js";
+import { renderContactSheetSvg, renderSvg, type ContactSheetItem } from "./svg.js";
+import { lintLayout, type LintIssue } from "./lint.js";
 import { generateReport } from "./report.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -58,31 +58,100 @@ function cmdRender(args: string[]) {
 
   const spec = parsed.data;
   const baseDir = path.dirname(absSpec);
-  const boxes = computeLayout(spec);
-  const issues = lintLayout(spec, boxes);
-
-  const svg = renderSvg(spec, boxes, baseDir, { debug: false });
-  const debugSvg = renderSvg(spec, boxes, baseDir, { debug: true });
-
+  const screens = getScreens(spec);
   const absOut = path.resolve(outDir);
   fs.mkdirSync(absOut, { recursive: true });
 
-  fs.writeFileSync(path.join(absOut, "render.svg"), svg, "utf8");
-  fs.writeFileSync(path.join(absOut, "debug.svg"), debugSvg, "utf8");
-  fs.writeFileSync(path.join(absOut, "render.png"), renderPng(svg));
-  fs.writeFileSync(path.join(absOut, "debug.png"), renderPng(debugSvg));
+  if (spec.canvas) {
+    const screen = screens[0];
+    const boxes = computeLayout(screen);
+    const issues = lintLayout(screen, boxes, false);
+
+    const svg = renderSvg(screen, boxes, baseDir, { debug: false });
+    const debugSvg = renderSvg(screen, boxes, baseDir, { debug: true });
+
+    fs.writeFileSync(path.join(absOut, "render.svg"), svg, "utf8");
+    fs.writeFileSync(path.join(absOut, "debug.svg"), debugSvg, "utf8");
+    fs.writeFileSync(path.join(absOut, "render.png"), renderPng(svg));
+    fs.writeFileSync(path.join(absOut, "debug.png"), renderPng(debugSvg));
+    fs.writeFileSync(
+      path.join(absOut, "lint.json"),
+      JSON.stringify({ spec: spec.name, preset: spec.preset, issues }, null, 2),
+      "utf8"
+    );
+
+    const errors = issues.filter((i) => i.severity === "error").length;
+    const warnings = issues.filter((i) => i.severity === "warning").length;
+
+    console.log(`Rendu terminé -> ${absOut}`);
+    console.log(`  - render.svg / render.png`);
+    console.log(`  - debug.svg  / debug.png`);
+    console.log(`  - lint.json  (${errors} erreurs, ${warnings} avertissements)`);
+    return;
+  }
+
+  const allIssues: LintIssue[] = [];
+  const seenScreenIds = new Set<string>();
+  const sheetItems: ContactSheetItem[] = [];
+
+  for (const screen of screens) {
+    if (seenScreenIds.has(screen.id)) {
+      allIssues.push({
+        screen: screen.id,
+        id: screen.id,
+        severity: "error",
+        rule: "duplicate-screen-id",
+        message: `L'identifiant d'écran "${screen.id}" est dupliqué.`,
+      });
+    }
+    seenScreenIds.add(screen.id);
+
+    const boxes = computeLayout(screen);
+    const issues = lintLayout(screen, boxes, true);
+    allIssues.push(...issues);
+
+    const svg = renderSvg(screen, boxes, baseDir, { debug: false });
+    const debugSvg = renderSvg(screen, boxes, baseDir, { debug: true });
+    const pngBuffer = renderPng(svg);
+    const debugPngBuffer = renderPng(debugSvg);
+
+    const screenOut = path.join(absOut, "screens", screen.id);
+    fs.mkdirSync(screenOut, { recursive: true });
+    fs.writeFileSync(path.join(screenOut, "render.svg"), svg, "utf8");
+    fs.writeFileSync(path.join(screenOut, "debug.svg"), debugSvg, "utf8");
+    fs.writeFileSync(path.join(screenOut, "render.png"), pngBuffer);
+    fs.writeFileSync(path.join(screenOut, "debug.png"), debugPngBuffer);
+
+    sheetItems.push({
+      id: screen.id,
+      title: screen.title,
+      width: screen.canvas.width,
+      height: screen.canvas.height,
+      pngBuffer,
+    });
+  }
+
+  const sheetSvg = renderContactSheetSvg(spec.name, sheetItems);
+  fs.writeFileSync(path.join(absOut, "sheet.svg"), sheetSvg, "utf8");
+  fs.writeFileSync(path.join(absOut, "sheet.png"), renderPng(sheetSvg));
   fs.writeFileSync(
     path.join(absOut, "lint.json"),
-    JSON.stringify({ spec: spec.name, preset: spec.preset, issues }, null, 2),
+    JSON.stringify(
+      { spec: spec.name, preset: spec.preset, screens: screens.map((s) => s.id), issues: allIssues },
+      null,
+      2
+    ),
     "utf8"
   );
 
-  const errors = issues.filter((i) => i.severity === "error").length;
-  const warnings = issues.filter((i) => i.severity === "warning").length;
+  const errors = allIssues.filter((i) => i.severity === "error").length;
+  const warnings = allIssues.filter((i) => i.severity === "warning").length;
 
-  console.log(`Rendu terminé -> ${absOut}`);
-  console.log(`  - render.svg / render.png`);
-  console.log(`  - debug.svg  / debug.png`);
+  console.log(`Rendu multi-écrans terminé (${screens.length} écrans) -> ${absOut}`);
+  console.log(`  - sheet.svg / sheet.png`);
+  for (const s of screens) {
+    console.log(`  - screens/${s.id}/render.png (+ debug.png)`);
+  }
   console.log(`  - lint.json  (${errors} erreurs, ${warnings} avertissements)`);
 }
 

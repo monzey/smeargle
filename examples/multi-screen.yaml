@@ -1,0 +1,189 @@
+name: da-and-states-example
+preset: web
+tokens:
+  colors:
+    bg: "#11121a"
+    surface: "#1b1d29"
+    border: "#36394c"
+    text: "#f3f1fa"
+    muted: "#bbbcd1"
+    accent: "#c9b9ff"
+    ok: "#8de5b5"
+screens:
+  - id: dark-ops
+    title: "DA A — Sombre technique"
+    canvas:
+      width: 960
+      height: 540
+      bg: $bg
+      p: 24
+      gap: 16
+      children:
+        - id: header-a
+          type: row
+          h: 52
+          p: [0, 16]
+          bg: $surface
+          border: { color: $border, width: 1 }
+          radius: 10
+          align: center
+          justify: between
+          children:
+            - id: title-a
+              type: text
+              content: "MELOETTA"
+              size: 16
+              weight: bold
+              color: $accent
+            - id: pill-a
+              type: text
+              content: "● En direct"
+              size: 12
+              weight: bold
+              color: $ok
+        - id: body-a
+          type: col
+          flex: 1
+          p: 20
+          gap: 10
+          bg: $surface
+          border: { color: $border, width: 1 }
+          radius: 10
+          children:
+            - id: h-a
+              type: text
+              content: "Tentatives actives (2)"
+              size: 16
+              weight: bold
+              color: $text
+            - id: p-a
+              type: text
+              content: "Palette sombre contrastée pour un usage prolongé en monitoring."
+              size: 13
+              color: $muted
+
+  - id: light-editorial
+    title: "DA B — Clair éditorial"
+    tokens:
+      colors:
+        bg: "#f8fafc"
+        surface: "#ffffff"
+        border: "#cbd5e1"
+        text: "#0f172a"
+        muted: "#475569"
+        accent: "#4f46e5"
+        ok: "#059669"
+    canvas:
+      width: 960
+      height: 540
+      bg: $bg
+      p: 24
+      gap: 16
+      children:
+        - id: header-b
+          type: row
+          h: 52
+          p: [0, 16]
+          bg: $surface
+          border: { color: $border, width: 1 }
+          radius: 10
+          align: center
+          justify: between
+          children:
+            - id: title-b
+              type: text
+              content: "MELOETTA"
+              size: 16
+              weight: bold
+              color: $accent
+            - id: pill-b
+              type: text
+              content: "● En direct"
+              size: 12
+              weight: bold
+              color: $ok
+        - id: body-b
+          type: col
+          flex: 1
+          p: 20
+          gap: 10
+          bg: $surface
+          border: { color: $border, width: 1 }
+          radius: 10
+          children:
+            - id: h-b
+              type: text
+              content: "Tentatives actives (2)"
+              size: 16
+              weight: bold
+              color: $text
+            - id: p-b
+              type: text
+              content: "Surface claire à fort contraste, adaptée à la lecture de jour."
+              size: 13
+              color: $muted
+
+  - id: terminal-amber
+    title: "DA C — Console ambre"
+    tokens:
+      colors:
+        bg: "#0c0a09"
+        surface: "#1c1917"
+        border: "#44403c"
+        text: "#fafaf9"
+        muted: "#a8a29e"
+        accent: "#f59e0b"
+        ok: "#22c55e"
+    canvas:
+      width: 960
+      height: 540
+      bg: $bg
+      p: 24
+      gap: 16
+      children:
+        - id: header-c
+          type: row
+          h: 52
+          p: [0, 16]
+          bg: $surface
+          border: { color: $border, width: 1 }
+          radius: 4
+          align: center
+          justify: between
+          children:
+            - id: title-c
+              type: text
+              content: "MELOETTA"
+              size: 16
+              weight: bold
+              font: mono
+              color: $accent
+            - id: pill-c
+              type: text
+              content: "● ONLINE"
+              size: 12
+              weight: bold
+              font: mono
+              color: $ok
+        - id: body-c
+          type: col
+          flex: 1
+          p: 20
+          gap: 10
+          bg: $surface
+          border: { color: $border, width: 1 }
+          radius: 4
+          children:
+            - id: h-c
+              type: text
+              content: "TENTATIVES ACTIVES [2]"
+              size: 15
+              weight: bold
+              font: mono
+              color: $text
+            - id: p-c
+              type: text
+              content: "Esthétique console monospace à rayons nets et accent ambre."
+              size: 13
+              font: mono
+              color: $muted

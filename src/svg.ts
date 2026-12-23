@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { LayoutBox } from "./layout.js";
-import { resolveColor, type Spec } from "./schema.js";
+import { resolveColor, type ResolvedScreen } from "./schema.js";
 
 function esc(str: string): string {
   return str
@@ -29,15 +29,15 @@ function fileToDataUri(filePath: string, baseDir: string): string | null {
   return `data:${mime};base64,${b64}`;
 }
 
-function renderNodeSvg(box: LayoutBox, spec: Spec, baseDir: string): string {
+function renderNodeSvg(box: LayoutBox, screen: ResolvedScreen, baseDir: string): string {
   const { node, x, y, w, h } = box;
   const parts: string[] = [];
   const opacityAttr = node.opacity !== undefined ? ` opacity="${node.opacity}"` : "";
 
   parts.push(`<g id="${esc(box.id)}"${opacityAttr}>`);
 
-  const bg = resolveColor(node.bg, spec.tokens);
-  const borderColor = resolveColor(node.border?.color, spec.tokens);
+  const bg = resolveColor(node.bg, screen.tokens);
+  const borderColor = resolveColor(node.border?.color, screen.tokens);
   const borderWidth = node.border ? node.border.width ?? 1 : 0;
   const radius = node.radius ? Math.min(node.radius, w / 2, h / 2) : 0;
   const filterAttr = node.shadow ? ` filter="url(#smeargle-shadow)"` : "";
@@ -54,10 +54,10 @@ function renderNodeSvg(box: LayoutBox, spec: Spec, baseDir: string): string {
   if (node.type === "text") {
     const fontSize = node.size ?? 14;
     const lineHeight = Math.ceil(fontSize * 1.35);
-    const fontFamily = node.font === "mono" ? spec.tokens.monoFont : spec.tokens.font;
+    const fontFamily = node.font === "mono" ? screen.tokens.monoFont : screen.tokens.font;
     const fontWeight =
       node.weight === "bold" ? "700" : node.weight === "medium" ? "500" : "400";
-    const color = resolveColor(node.color, spec.tokens) ?? "#e2e8f0";
+    const color = resolveColor(node.color, screen.tokens) ?? "#e2e8f0";
     const textAlign = node.textAlign ?? "left";
     const anchor = textAlign === "center" ? "middle" : textAlign === "right" ? "end" : "start";
     const tx = textAlign === "center" ? x + w / 2 : textAlign === "right" ? x + w : x;
@@ -90,7 +90,7 @@ function renderNodeSvg(box: LayoutBox, spec: Spec, baseDir: string): string {
       );
       const label = node.label ?? node.src ?? "image";
       parts.push(
-        `  <text x="${x + w / 2}" y="${y + h / 2 + 4}" fill="#94a3b8" font-family="${esc(spec.tokens.monoFont)}, monospace" font-size="12" text-anchor="middle">${esc(label)}</text>`
+        `  <text x="${x + w / 2}" y="${y + h / 2 + 4}" fill="#94a3b8" font-family="${esc(screen.tokens.monoFont)}, monospace" font-size="12" text-anchor="middle">${esc(label)}</text>`
       );
     }
   } else if (node.type === "rawSvg") {
@@ -98,7 +98,7 @@ function renderNodeSvg(box: LayoutBox, spec: Spec, baseDir: string): string {
   }
 
   for (const child of box.children) {
-    parts.push(renderNodeSvg(child, spec, baseDir));
+    parts.push(renderNodeSvg(child, screen, baseDir));
   }
 
   parts.push(`</g>`);
@@ -152,14 +152,14 @@ function renderDebugGrid(width: number, height: number, step = 64): string {
 }
 
 export function renderSvg(
-  spec: Spec,
+  screen: ResolvedScreen,
   boxes: LayoutBox[],
   baseDir: string,
   options: { debug?: boolean } = {}
 ): string {
-  const { width, height } = spec.canvas;
-  const bg = resolveColor(spec.canvas.bg, spec.tokens) ?? "#0f172a";
-  const backdropUri = spec.canvas.backdrop ? fileToDataUri(spec.canvas.backdrop, baseDir) : null;
+  const { width, height } = screen.canvas;
+  const bg = resolveColor(screen.canvas.bg, screen.tokens) ?? "#0f172a";
+  const backdropUri = screen.canvas.backdrop ? fileToDataUri(screen.canvas.backdrop, baseDir) : null;
 
   const lines: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
@@ -178,7 +178,7 @@ export function renderSvg(
   }
 
   for (const box of boxes) {
-    lines.push(renderNodeSvg(box, spec, baseDir));
+    lines.push(renderNodeSvg(box, screen, baseDir));
   }
 
   if (options.debug) {
@@ -187,6 +187,78 @@ export function renderSvg(
     lines.push(renderDebugBoxes(boxes));
     lines.push(`  </g>`);
   }
+
+  lines.push(`</svg>`);
+  return lines.join("\n");
+}
+
+export interface ContactSheetItem {
+  id: string;
+  title: string;
+  width: number;
+  height: number;
+  pngBuffer: Buffer;
+}
+
+export function renderContactSheetSvg(
+  specName: string,
+  items: ContactSheetItem[]
+): string {
+  const cols = items.length === 3 ? 3 : Math.min(2, Math.max(1, items.length));
+  const pad = 32;
+  const gap = 28;
+  const headerH = 44;
+  const labelH = 28;
+  const cellW = cols === 3 ? 560 : 760;
+
+  const rows: ContactSheetItem[][] = [];
+  for (let i = 0; i < items.length; i += cols) {
+    rows.push(items.slice(i, i + cols));
+  }
+
+  const rowHeights = rows.map((row) =>
+    row.reduce((maxH, item) => {
+      const scaledH = Math.round((item.height / item.width) * cellW);
+      return Math.max(maxH, scaledH);
+    }, 0)
+  );
+
+  const totalW = pad * 2 + cols * cellW + (cols - 1) * gap;
+  const totalH =
+    pad * 2 +
+    headerH +
+    rowHeights.reduce((sum, h) => sum + labelH + h, 0) +
+    Math.max(0, rows.length - 1) * gap;
+
+  const lines: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}">`,
+    `  <rect width="${totalW}" height="${totalH}" fill="#0a0c14" />`,
+    `  <text x="${pad}" y="${pad + 22}" fill="#c9b9ff" font-family="DejaVu Sans, sans-serif" font-size="20" font-weight="700">${esc(specName)}</text>`,
+    `  <text x="${totalW - pad}" y="${pad + 22}" fill="#94a3b8" font-family="FiraCode Nerd Font, monospace" font-size="13" text-anchor="end">${items.length} écran(s)</text>`,
+  ];
+
+  let curY = pad + headerH;
+  rows.forEach((row, rIdx) => {
+    const rowH = rowHeights[rIdx];
+    row.forEach((item, cIdx) => {
+      const x = pad + cIdx * (cellW + gap);
+      const scaledH = Math.round((item.height / item.width) * cellW);
+      const b64 = item.pngBuffer.toString("base64");
+      lines.push(
+        `  <text x="${x}" y="${curY + 18}" fill="#e2e8f0" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700">${esc(item.title)}</text>`
+      );
+      lines.push(
+        `  <text x="${x + cellW}" y="${curY + 18}" fill="#94a3b8" font-family="FiraCode Nerd Font, monospace" font-size="11" text-anchor="end">${esc(item.id)} · ${item.width}×${item.height}</text>`
+      );
+      lines.push(
+        `  <rect x="${x - 1}" y="${curY + labelH - 1}" width="${cellW + 2}" height="${scaledH + 2}" fill="none" stroke="#334155" stroke-width="1" rx="6" />`
+      );
+      lines.push(
+        `  <image href="data:image/png;base64,${b64}" x="${x}" y="${curY + labelH}" width="${cellW}" height="${scaledH}" />`
+      );
+    });
+    curY += labelH + rowH + gap;
+  });
 
   lines.push(`</svg>`);
   return lines.join("\n");

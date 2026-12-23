@@ -10,7 +10,7 @@ import Yoga, {
   Wrap,
   type Node as YogaNode,
 } from "yoga-layout";
-import type { NodeSpec, Spec } from "./schema.js";
+import type { NodeSpec, ResolvedScreen } from "./schema.js";
 
 export interface LayoutBox {
   id: string;
@@ -317,33 +317,33 @@ function extractBoxes(
   };
 }
 
-export function computeLayout(spec: Spec): LayoutBox[] {
+export function computeLayout(screen: ResolvedScreen): LayoutBox[] {
   const root = Yoga.Node.create();
-  root.setWidth(spec.canvas.width);
-  root.setHeight(spec.canvas.height);
+  root.setWidth(screen.canvas.width);
+  root.setHeight(screen.canvas.height);
   root.setFlexDirection(
-    spec.canvas.direction === "row" ? FlexDirection.Row : FlexDirection.Column
+    screen.canvas.direction === "row" ? FlexDirection.Row : FlexDirection.Column
   );
-  const [pt, pr, pb, pl] = normalizePadding(spec.canvas.p);
+  const [pt, pr, pb, pl] = normalizePadding(screen.canvas.p);
   if (pt) root.setPadding(Edge.Top, pt);
   if (pr) root.setPadding(Edge.Right, pr);
   if (pb) root.setPadding(Edge.Bottom, pb);
   if (pl) root.setPadding(Edge.Left, pl);
-  if (spec.canvas.gap !== undefined) {
-    root.setGap(Gutter.All, spec.canvas.gap);
+  if (screen.canvas.gap !== undefined) {
+    root.setGap(Gutter.All, screen.canvas.gap);
   }
 
   const entries: BuildEntry[] = [];
-  for (let i = 0; i < spec.canvas.children.length; i++) {
-    const entry = buildYogaTree(spec.canvas.children[i], false);
+  for (let i = 0; i < screen.canvas.children.length; i++) {
+    const entry = buildYogaTree(screen.canvas.children[i], false);
     root.insertChild(entry.yn, i);
     entries.push(entry);
   }
 
-  root.calculateLayout(spec.canvas.width, spec.canvas.height, Direction.LTR);
+  root.calculateLayout(screen.canvas.width, screen.canvas.height, Direction.LTR);
 
   const boxes = entries.map((e) =>
-    extractBoxes(e, 0, 0, spec.canvas.width, spec.canvas.height)
+    extractBoxes(e, 0, 0, screen.canvas.width, screen.canvas.height)
   );
 
   root.freeRecursive();

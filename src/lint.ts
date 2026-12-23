@@ -1,7 +1,8 @@
 import type { LayoutBox } from "./layout.js";
-import { resolveColor, type Spec } from "./schema.js";
+import { resolveColor, type ResolvedScreen } from "./schema.js";
 
 export interface LintIssue {
+  screen?: string;
   id: string;
   severity: "error" | "warning";
   rule: string;
@@ -58,15 +59,22 @@ function overlaps(a: LayoutBox, b: LayoutBox): boolean {
   );
 }
 
-export function lintLayout(spec: Spec, boxes: LayoutBox[]): LintIssue[] {
+export function lintLayout(
+  screen: ResolvedScreen,
+  boxes: LayoutBox[],
+  includeScreenTag = false
+): LintIssue[] {
   const issues: LintIssue[] = [];
   const seenIds = new Set<string>();
-  const { width: canvasW, height: canvasH } = spec.canvas;
-  const canvasBg = resolveColor(spec.canvas.bg, spec.tokens) ?? "#0f172a";
+  const { width: canvasW, height: canvasH } = screen.canvas;
+  const canvasBg = resolveColor(screen.canvas.bg, screen.tokens) ?? "#0f172a";
+  const push = (issue: Omit<LintIssue, "screen">) => {
+    issues.push(includeScreenTag ? { screen: screen.id, ...issue } : issue);
+  };
 
-  const walk = (box: LayoutBox, inheritedBg: string, parentType?: string) => {
+  const walk = (box: LayoutBox, inheritedBg: string) => {
     if (seenIds.has(box.id)) {
-      issues.push({
+      push({
         id: box.id,
         severity: "error",
         rule: "duplicate-id",
@@ -76,7 +84,7 @@ export function lintLayout(spec: Spec, boxes: LayoutBox[]): LintIssue[] {
     seenIds.add(box.id);
 
     if (box.x < -1 || box.y < -1 || box.x + box.w > canvasW + 1 || box.y + box.h > canvasH + 1) {
-      issues.push({
+      push({
         id: box.id,
         severity: "error",
         rule: "out-of-bounds",
@@ -84,24 +92,24 @@ export function lintLayout(spec: Spec, boxes: LayoutBox[]): LintIssue[] {
       });
     }
 
-    const ownBg = resolveColor(box.node.bg, spec.tokens);
+    const ownBg = resolveColor(box.node.bg, screen.tokens);
     const effectiveBg = ownBg ?? inheritedBg;
 
     if (box.node.type === "text") {
       if (box.truncated) {
-        issues.push({
+        push({
           id: box.id,
           severity: "warning",
           rule: "text-truncated",
           message: `Le texte est tronqué par maxLines=${box.node.maxLines}.`,
         });
       }
-      const fg = resolveColor(box.node.color, spec.tokens) ?? "#e2e8f0";
+      const fg = resolveColor(box.node.color, screen.tokens) ?? "#e2e8f0";
       const ratio = contrastRatio(fg, effectiveBg);
       const isLarge = (box.node.size ?? 14) >= 18;
       const minRatio = isLarge ? 3.0 : 4.5;
       if (ratio !== null && ratio < minRatio) {
-        issues.push({
+        push({
           id: box.id,
           severity: "warning",
           rule: "low-contrast",
@@ -116,7 +124,7 @@ export function lintLayout(spec: Spec, boxes: LayoutBox[]): LintIssue[] {
           const a = box.children[i];
           const b = box.children[j];
           if (overlaps(a, b)) {
-            issues.push({
+            push({
               id: a.id,
               severity: "error",
               rule: "sibling-overlap",
@@ -128,10 +136,8 @@ export function lintLayout(spec: Spec, boxes: LayoutBox[]): LintIssue[] {
     }
 
     for (const child of box.children) {
-      walk(child, effectiveBg, box.node.type);
+      walk(child, effectiveBg);
     }
-
-    void parentType;
   };
 
   for (const b of boxes) {

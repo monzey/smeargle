@@ -40,6 +40,31 @@ canvas:
   children: [...]
 ```
 
+### Mode multi-écrans (`screens:`)
+
+Remplace `canvas:` par `screens:` pour maquetter plusieurs vues/états d'une même app, plusieurs tailles, des keyframes d'animation, ou comparer plusieurs directions artistiques (chaque écran peut surcharger `tokens:`) :
+
+```yaml
+name: mon-app-vues
+preset: web
+tokens:
+  colors: { bg: "#11121a", surface: "#1b1d29", text: "#f3f1fa", accent: "#c9b9ff" }
+screens:
+  - id: ops
+    title: "Vue Opérations"
+    canvas: { width: 1440, height: 900, bg: $bg, p: 20, gap: 14, children: [...] }
+  - id: empty
+    title: "État vide"
+    canvas: { width: 1440, height: 900, bg: $bg, p: 20, gap: 14, children: [...] }
+  - id: alt-da
+    title: "Variante DA claire"
+    tokens:
+      colors: { bg: "#f8fafc", surface: "#ffffff", text: "#0f172a", accent: "#4f46e5" }
+    canvas: { width: 1440, height: 900, bg: $bg, p: 20, gap: 14, children: [...] }
+```
+
+En mode `screens:`, `smeargle render` génère `sheet.svg` / `sheet.png` (planche contact) ainsi que `screens/<id>/render.png` et `debug.png` pour chaque écran.
+
 ### Primitives de nœud
 
 Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi-latency`).
@@ -57,8 +82,9 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
 
 ## Protocole de la boucle (3 à 5 itérations max)
 
-1. **Cadrage (Phase 0)**
+1. **Cadrage & Direction Artistique (Phase 0)**
    - Lire le brief utilisateur, les fichiers UI/spec pertinents du dépôt courant et, s'il existe, `DESIGN.md` / `PRODUCT.md`.
+   - **Si l'utilisateur n'a pas de DA définie (ou demande des propositions)** : générer d'abord un spec multi-écrans `da-explore.yaml` contenant **3 variantes de DA** (chacune avec son bloc `tokens:` — ex. technique sombre, éditorial clair, contraste fort) sur le même écran-clé, rendre `sheet.png`, et faire choisir/mixer l'utilisateur avant de figer `tokens:` et de passer aux écrans complets.
    - Choisir un domaine et charger son preset via `smeargle preset <domaine>` (liste via `smeargle preset`).
    - Créer un dossier de run temporaire : `.smeargle/runs/<projet>/` (ou `/tmp/smeargle/<projet>/` pour ne pas polluer le dépôt), et y écrire `brief.md`.
 
@@ -74,8 +100,9 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
 3. **Critique visuelle isolée**
    - Lancer un **subagent frais** (sans l'historique d'édition) avec :
      - le brief (`brief.md`) + la sortie de `smeargle preset <domaine>` (+ `DESIGN.md` si présent) ;
-     - `<run-dir>/iter-0N/render.png` et `<run-dir>/iter-0N/debug.png` ;
-     - si `N > 1`, `<run-dir>/iter-0(N-1)/render.png` pour vérifier l'absence de régression.
+     - en écran unique : `<run-dir>/iter-0N/render.png` et `debug.png` ;
+     - en multi-écrans : `<run-dir>/iter-0N/sheet.png` (cohérence globale) + `screens/<id>/render.png` et `debug.png` des écrans à inspecter en détail ;
+     - si `N > 1`, l'image précédente (`render.png` ou `sheet.png`) pour vérifier l'absence de régression.
    - Demander au critique un JSON strict :
      ```json
      {

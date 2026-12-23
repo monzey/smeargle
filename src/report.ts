@@ -72,6 +72,40 @@ export function generateReport(runDir: string): string {
             .join("")}</ul>`
         : `<p class="muted">Aucune anomalie critique enregistrée.</p>`;
 
+    const isMulti = fs.existsSync(path.join(dir, "sheet.png"));
+    const screenDirs = isMulti && fs.existsSync(path.join(dir, "screens"))
+      ? fs
+          .readdirSync(path.join(dir, "screens"), { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .map((d) => d.name)
+          .sort()
+      : [];
+
+    const visualsHtml = isMulti
+      ? `<figure style="margin-bottom: 12px;">
+          <figcaption>Planche contact (sheet.png)</figcaption>
+          <a href="${esc(name)}/sheet.png"><img src="${esc(name)}/sheet.png" alt="${esc(name)} sheet" /></a>
+        </figure>
+        <div class="badges" style="margin-bottom: 10px; flex-wrap: wrap;">
+          ${screenDirs
+            .map(
+              (sid) =>
+                `<a class="badge" style="color: var(--accent); text-decoration: none;" href="${esc(name)}/screens/${esc(sid)}/render.png">${esc(sid)} (render)</a>
+                 <a class="badge" style="color: var(--muted); text-decoration: none;" href="${esc(name)}/screens/${esc(sid)}/debug.png">${esc(sid)} (debug)</a>`
+            )
+            .join("")}
+        </div>`
+      : `<div class="images">
+          <figure>
+            <figcaption>Rendu (render.png)</figcaption>
+            <a href="${esc(name)}/render.png"><img src="${esc(name)}/render.png" alt="${esc(name)} render" /></a>
+          </figure>
+          <figure>
+            <figcaption>Debug (debug.png)</figcaption>
+            <a href="${esc(name)}/debug.png"><img src="${esc(name)}/debug.png" alt="${esc(name)} debug" /></a>
+          </figure>
+        </div>`;
+
     return `
     <section class="iter">
       <div class="iter-head">
@@ -82,16 +116,7 @@ export function generateReport(runDir: string): string {
         </div>
       </div>
       ${review?.summary ? `<p class="summary">${esc(review.summary)}</p>` : ""}
-      <div class="images">
-        <figure>
-          <figcaption>Rendu (render.png)</figcaption>
-          <a href="${esc(name)}/render.png"><img src="${esc(name)}/render.png" alt="${esc(name)} render" /></a>
-        </figure>
-        <figure>
-          <figcaption>Debug (debug.png)</figcaption>
-          <a href="${esc(name)}/debug.png"><img src="${esc(name)}/debug.png" alt="${esc(name)} debug" /></a>
-        </figure>
-      </div>
+      ${visualsHtml}
       ${issuesHtml}
     </section>`;
   });
