@@ -1,11 +1,32 @@
-# smeargle
+<p align="center">
+  <img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/235.png" width="96" alt="Smeargle" />
+</p>
 
-Harness de maquettage visuel multi-domaines (`web`, `desktop`, `de`, `game-hud`, `game-menu`) avec boucle de validation visuelle par LLM.
+<h1 align="center">Smeargle</h1>
 
-Il combine :
-1. Un **mini-DSL déclaratif** (`spec.yaml`) validé par schéma (`zod`).
-2. Une **CLI TypeScript déterministe** : calcul de layout Flexbox (`yoga-layout`), génération SVG + calque debug (grille + IDs), rendu PNG (`@resvg/resvg-js`), linter géométrique (`lint.json`) et rapport HTML (`report.html`).
-3. Un **skill d'agent** ([`skills/smeargle/SKILL.md`](skills/smeargle/SKILL.md)) qui orchestre la boucle génération → lint → critique visuelle isolée → patch ciblé.
+<p align="center">
+  Harness de maquettage visuel multi-domaines en <strong>TypeScript</strong> (mini-DSL Flexbox et capture web <strong>Chromium</strong> headless), avec boucle de critique visuelle par <strong>LLM</strong> et packaging <strong>Nix</strong>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/monzey/smeargle/actions/workflows/ci.yml"><img src="https://github.com/monzey/smeargle/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI" /></a>
+</p>
+
+---
+
+## En bref
+
+Smeargle permet à un agent IA (ou en CLI) de concevoir, rendre, auditer et affiner une interface sur plusieurs domaines (`web`, `desktop`, `de`, `game-hud`, `game-menu`) avant d’écrire le code final.
+
+- **Mini-DSL déclaratif** — Décrit l’interface en YAML (`spec.yaml` → `smeargle render`), calcule le layout Flexbox (`yoga-layout`), génère SVG/PNG (`@resvg/resvg-js`) + calque debug (grille et IDs) et applique un linter géométrique (`lint.json`).
+- **Prototype web interactif** — Capture un `prototype.html` + scénario `proto.yaml` (`smeargle capture`) dans Chromium headless via CDP (zéro dépendance npm supplémentaire), simule les interactions (`hover`, `click`, `fill`, `press`), produit planche contact (`sheet.png`), `debug.png` (`[data-smeargle-id]`) et linter DOM/runtime (`lint.json`).
+- **Rapport HTML & handoff** — `smeargle report` rassemble toutes les itérations, captures, lien `prototype.html` et contrat `handoff.md` pour l’agent exécuteur.
+- **Skill d’agent intégré** — [`skills/smeargle/SKILL.md`](skills/smeargle/SKILL.md) orchestre la boucle génération → lint → critique visuelle isolée → patch ciblé → handoff pack.
+- **Distribution** — Installation standard **Node.js 22+** ou flake **Nix / Home Manager** (`homeModules.default` pour Antigravity, Claude Code, Codex et Grok).
+
+### Navigation rapide
+
+[Installation standard](#installation-standard--linux--macos) · [Installation Nix](#installation-déclarative-nix--home-manager) · [Utilisation avec un agent](#avec-un-agent) · [CLI](#en-ligne-de-commande-directement)
 
 ---
 
@@ -73,9 +94,13 @@ L'agent lit le contexte du projet, charge le preset adapté (`smeargle preset <d
 ### En ligne de commande directement
 
 ```bash
-# Rendre une maquette (écran unique -> render.svg/png, multi-écrans -> sheet.svg/png + screens/<id>/)
+# Rendre une maquette statique (écran unique -> render.svg/png, multi-écrans -> sheet.svg/png + screens/<id>/)
 smeargle render examples/sample.yaml --out runs/sample
 smeargle render examples/multi-screen.yaml --out runs/multi
+
+# Capturer un prototype web interactif (HTML seul, URL locale ou scénario YAML multi-états)
+smeargle capture examples/meloetta-proto/proto.yaml --out runs/meloetta-proto/iter-01
+smeargle capture http://localhost:3000 --out runs/mon-projet/before
 
 # Lister ou afficher un preset de critique visuelle
 smeargle preset
