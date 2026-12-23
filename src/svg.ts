@@ -155,11 +155,11 @@ export function renderSvg(
   screen: ResolvedScreen,
   boxes: LayoutBox[],
   baseDir: string,
-  options: { debug?: boolean } = {}
+  options: { debug?: boolean; transparent?: boolean } = {}
 ): string {
   const { width, height } = screen.canvas;
   const bg = resolveColor(screen.canvas.bg, screen.tokens) ?? "#0f172a";
-  const backdropUri = screen.canvas.backdrop ? fileToDataUri(screen.canvas.backdrop, baseDir) : null;
+  const backdropUri = !options.transparent && screen.canvas.backdrop ? fileToDataUri(screen.canvas.backdrop, baseDir) : null;
 
   const lines: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
@@ -168,8 +168,10 @@ export function renderSvg(
     `      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.35" />`,
     `    </filter>`,
     `  </defs>`,
-    `  <rect width="${width}" height="${height}" fill="${esc(bg)}" />`,
   ];
+  if (!options.transparent) {
+    lines.push(`  <rect width="${width}" height="${height}" fill="${esc(bg)}" />`);
+  }
 
   if (backdropUri) {
     lines.push(
