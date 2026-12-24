@@ -17,8 +17,8 @@
 3. **Hiérarchie d'urgence**
    - Les infos critiques de combat dominent les infos secondaires (quêtes, contrôles, chat).
 
-4. **Sobriété et cohérence visuelle**
-   - Pas de boîtes « dashboard web » génériques : formes compactes, proportions adaptées au genre du jeu.
+4. **Identité de genre & matière**
+   - Pas de boîtes « dashboard web » génériques : silhouettes, typographie et effets (jauges, shaders, grain, glow, scanlines) pleinement ancrés dans le genre du jeu.
 
 5. **Fidélité au brief**
    - Tous les compteurs, jauges et indicateurs demandés sont présents et cohérents.
@@ -26,5 +26,5 @@
 ## Barème de gravité
 
 - **`blocker`** : élément qui obstrue le centre, illisible sur le fond, hors safe-area ou chevauchement d'éléments HUD.
-- **`major`** : hiérarchie d'urgence inversée, trop de texte, encombrement excessif.
+- **`major`** : hiérarchie d'urgence inversée, trop de texte, encombrement excessif, ou style générique « dashboard web » sans identité de jeu.
 - **`minor`** : équilibre des marges ou micro-alignement.

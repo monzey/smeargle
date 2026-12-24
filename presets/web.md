@@ -28,19 +28,19 @@
    - Toutes les sections fonctionnelles demandées sont présentes et compréhensibles.
    - Les statuts, actions principales et repères de navigation sont immédiatement identifiables.
 
-5. **Qualité globale / cohérence**
-   - Palette maîtrisée : 1 couleur d'accent principale + couleurs sémantiques réservées aux états (succès, avertissement, erreur).
-   - Surface sobre, bordures subtiles plutôt que des contrastes agressifs.
+5. **Identité, cohérence & parti pris**
+   - Palette et matière cohérentes avec la DA visée (sobre sur un outil dense existant, ou singulière et mémorable lorsqu'on crée une identité/DS — éviter le rendu « template SaaS/Tailwind générique »).
+   - Couleurs sémantiques clairement distinctes (succès, avertissement, erreur).
 
 6. **Micro-interactions et états (mode prototype web interactif)**
-   - **Affordances claires** : `:hover`, `:active` et `:focus-visible` distincts sur cartes cliquables, boutons et onglets (ex. bordure accent, légère élévation `translateY(-1px)`).
+   - **Affordances claires** : `:hover`, `:active` et `:focus-visible` distincts sur cartes cliquables, boutons et onglets (ex. bordure accent, légère élévation, halo ou shader de feedback).
    - **Actions sensibles sans modale bloquante** : privilégier la confirmation inline sur le bouton (ex. « Relancer » → « Confirmer ? » avec retour automatique après 3 s).
-   - **Mouvement sobre et rapide** : transitions `150ms–220ms` (`cubic-bezier(0.2, 0.8, 0.2, 1)`), pas d'animations permanentes gratuites, respect de `@media (prefers-reduced-motion: reduce)`.
+   - **Mouvement maîtrisé** : transitions réactives (`150ms–260ms`) cohérentes avec la DA, animations ambiantes ou shaders autorisés s'ils servent l'identité sans gêner la lecture, respect de `@media (prefers-reduced-motion: reduce)`.
    - **Iconographie cohérente** : utiliser des icônes Lucide (`<i data-icon="refresh-cw" data-size="15"></i>` en web ou `type: icon` en YAML) plutôt que des emojis ou des SVG dessinés à la main.
    - **États vérifiables** : chaque état clé (repos, survol, confirmation, sélection d'item, mobile) est capturé dans `sheet.png` et les zones principales portent `data-smeargle-id`.
 
 ## Barème de gravité
 
 - **`blocker`** : élément illisible, tronqué, superposé par erreur, hors cadre, ou section clé du brief absente.
-- **`major`** : hiérarchie confuse, déséquilibre fort de mise en page, densité trop faible ou trop chargée, contraste insuffisant.
+- **`major`** : hiérarchie confuse, déséquilibre fort de mise en page, densité mal équilibrée, contraste insuffisant, ou esthétique générique sans parti pris quand le brief demande une création de DA/DS.
 - **`minor`** : ajustement fin d'espacement, de rayon, de poids typo ou de micro-libellé.

@@ -16,8 +16,8 @@
 3. **Lisibilité à distance**
    - Tailles de police adaptées (pas de micro-texte < 13px pour les infos clés), contrastes nets.
 
-4. **Identité et respiration**
-   - Cohérence graphique avec le genre du jeu, marges externes confortables (>= 32px).
+4. **Identité forte, matière & respiration**
+   - Direction artistique affirmée et mémorable (silhouettes, typo, fonds/shaders, états sélectionnés expressifs) cohérente avec le genre du jeu, marges externes confortables (>= 32px).
 
 5. **Fidélité au brief**
    - Toutes les catégories, stats, coûts et actions demandés sont présents.
@@ -25,5 +25,5 @@
 ## Barème de gravité
 
 - **`blocker`** : focus invisible, texte illisible/tronqué, chevauchement ou section clé absente.
-- **`major`** : grille/détail déséquilibrés, hiérarchie de stats confuse, manque de repères d'action.
+- **`major`** : grille/détail déséquilibrés, hiérarchie de stats confuse, manque de repères d'action, ou rendu générique sans identité de jeu.
 - **`minor`** : alignement fin ou espacement.

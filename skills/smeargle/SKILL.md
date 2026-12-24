@@ -112,7 +112,8 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
    - Lire le brief utilisateur, les fichiers UI/spec pertinents du dépôt courant et les sources de marque/DS disponibles (`DESIGN.md`, `PRODUCT.md`, `tokens/brand.tokens.json`, `art-direction.md`, `token-contract.md`, ou un DS externe désigné par l'utilisateur).
    - **Règle DA & Design System** :
      - **Si une DA ou un DS existe** : **reprendre strictement** ses tokens (couleurs, typo, rayons, espacements, durées/courbes motion) et règles d'identité ; ne pas réinventer la palette ni dévier des composants établis.
-     - **Si aucune DA n'existe (ou si l'utilisateur demande des propositions)** : générer d'abord un spec multi-écrans `da-explore.yaml` contenant **3 variantes de DA** (chacune avec son bloc `tokens:` — ex. technique sombre, éditorial clair, contraste fort) sur le même écran-clé, rendre `sheet.png`, et faire choisir/mixer l'utilisateur avant de figer `tokens:`.
+     - **Si aucune DA n'existe (ou si l'utilisateur demande des propositions)** : explorer **3 variantes de DA radicalement divergentes** (pas un simple swap de palette dark/light sur le même layout). Chaque variante doit proposer un vrai parti pris sur 4 axes : **géométrie/silhouette** (anguleux/chanfreiné, organique/fluide, brutaliste/éditorial…), **matière & lumière** (shader WGSL, verre, grain, phosphor, mat minéral, métal…), **typographie & rythme**, et **signature d'animation**. Inclure obligatoirement **au moins une piste audacieuse/inattendue**. Rendre `sheet.png` (en `da-explore.yaml` ou en prototypes HTML/WGSL selon le besoin), puis faire choisir/mixer l'utilisateur avant de figer les tokens.
+     - **Niveau d'audace** : consigner dans `brief.md` le curseur visé (`sobre` pour un outil dense existant, `affirmé` par défaut pour une création de DA/DS/DE, ou `expérimental` pour une recherche créative forte).
      - **Si aucun DS n'existe** : définir un socle cohérent minimal (surfaces, hiérarchie typo, boutons, inputs, badges, états hover/focus/active/disabled) et le documenter dans `handoff.md` pour réutilisation.
      - **Si la cible finale est native** (ex. `Iced/wgpu`, `QML/Quickshell`) : le noter dans `brief.md` et éviter la « magie CSS » difficile à porter (`mix-blend-mode` complexes, `backdrop-filter` empilés) en mettant les effets GPU dans un `.wgsl` portable.
    - **En cas d'amélioration d'une interface existante**, consigner obligatoirement dans `brief.md` avant la première itération :
@@ -142,7 +143,7 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
      - en écran unique : `<run-dir>/iter-0N/render.png` et `debug.png` ;
      - en multi-écrans : `<run-dir>/iter-0N/sheet.png` (cohérence globale) + `screens/<id>/render.png` et `debug.png` des écrans à inspecter en détail ;
      - si `N > 1`, l'image précédente (`render.png` ou `sheet.png`) pour vérifier l'absence de régression.
-   - Demander au critique un JSON strict :
+   - Demander au critique un JSON strict (en lui rappelant que si le brief vise une DA `affirmée` ou `expérimentale`, un rendu générique « template Tailwind / SaaS par défaut » sans singularité visuelle doit être sanctionné en `major`) :
      ```json
      {
        "score": 7,

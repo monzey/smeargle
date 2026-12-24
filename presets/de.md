@@ -13,18 +13,18 @@
    - Gaps réguliers entre barre système, bords d'écran et fenêtres tuilées.
    - Zones ancrées (OSD, notifications, popups via `stack` + `anchor`) ne masquent pas les infos critiques de la barre.
 
-3. **Sobriété et rapidité de scan**
+3. **Rapidité de scan & clarté**
    - Informations système (workspaces, heure, réseau, audio, batterie) scannables en < 500 ms.
-   - Pas de surcharge décorative ni de widgets redondants.
+   - Pas de widgets redondants ; chaque effet visuel ou shader (surface, halo, aurore, verre) doit renforcer la hiérarchie plutôt que la brouiller.
 
 4. **Hiérarchie de focus**
    - Fenêtre active / workspace actif / élément sélectionné dans un launcher immédiatement distinguable.
 
-5. **Cohérence système**
-   - Palette unifiée, rayons de bordure cohérents entre barre, fenêtres et popups.
+5. **Cohérence & parti pris visuel**
+   - Identité mémorable et assumée (matière, lumière/shaders, géométrie, rayons, typo) cohérente entre barre, fenêtres, launcher et popups — éviter les clones génériques sans caractère.
 
 ## Barème de gravité
 
 - **`blocker`** : élément illisible sur le fond, chevauchement involontaire avec la barre ou une fenêtre active, texte tronqué.
-- **`major`** : gaps incohérents, hiérarchie de focus floue, densité trop faible ou trop chargée.
+- **`major`** : gaps incohérents, hiérarchie de focus floue, densité mal équilibrée, ou esthétique générique sans parti pris quand le brief demande une identité forte.
 - **`minor`** : ajustement de rayon, opacité ou espacement interne.
