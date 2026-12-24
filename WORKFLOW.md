@@ -18,6 +18,7 @@ github_publish:
     workflow: ci.yml
     automatic:
       agent: codex
+      fallback: [grok]
       max_rounds: 3
       instructions: |
         Compare le diff aux critères du ticket et aux conventions du dépôt
@@ -49,6 +50,7 @@ codex:
   turn_timeout_ms: 3600000
   stall_timeout_ms: 300000
 grok:
+  reasoning_effort: low
   permission_mode: bypassPermissions
   sandbox: workspace
 ---
