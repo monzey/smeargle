@@ -121,6 +121,9 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
      3. **Frictions UX observées** dans l'existant (empilement, modales bloquantes, manque de feedback, etc.).
      4. **Capture « avant » (si l'app web tourne en local ou qu'une URL est fournie)** : exécuter `smeargle capture <url> --out <run-dir>/before`, observer `before/render.png` et `before/lint.json` pour diagnostiquer le rendu réel (et fournir `before/render.png` au critique visuel en référence avant/après).
      5. **Points d'ancrage prod** : chemins exacts des fichiers/composants cibles (réutilisés ensuite dans `handoff.md`).
+   - **Checkpoints utilisateur (mode conversationnel)** :
+     - **Avant le premier rendu (1 à 3 questions max, uniquement si l'info ne se lit pas dans le dépôt)** : utiliser des questions courtes à choix multiples seulement si un point structurant reste ambigu (cible technique web vs Iced/QML/HUD, périmètre du lot de 2–5 écrans, ou présence souhaitée d'effets shaders GPU). Ne pas interroger l'utilisateur sur des détails abstraits (rayons, densité fine) avant d'avoir montré un rendu concret.
+     - **En cours de boucle technique** : corriger `lint.json`, erreurs WGSL et blockers visuels en autonomie sans interrompre l'utilisateur entre deux micro-itérations.
    - Choisir le moteur adapté selon la règle en tête de document, choisir le domaine et charger son preset via `smeargle preset <domaine>` (liste via `smeargle preset`).
    - Créer un dossier de run temporaire **neuf et daté** : `/tmp/smeargle/<projet>/<YYYYMMDD-HHMM>/` (ou `.smeargle/runs/<projet>/<YYYYMMDD-HHMM>/`), et y écrire `brief.md`. Ne réutiliser un dossier de run existant **que** si l'utilisateur demande explicitement de reprendre ou affiner un run précédent.
 
@@ -162,6 +165,7 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
      ```bash
      smeargle report <run-dir>
      ```
+   - **Checkpoint humain** : présenter le rendu propre (`sheet.png` / `final.png` + liens `report.html`, `prototype.html` ou `shader-preview.html`) et demander à l'utilisateur s'il valide ce lot, souhaite ajuster un axe précis (densité, contraste, motion, shader) dans le même run, ou enchaîner sur le lot suivant.
    - Sinon, copier `iter-0N.yaml` vers `iter-0(N+1).yaml` et **patcher uniquement les blocs cités** (ne pas tout réécrire).
 
 ---
