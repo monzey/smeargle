@@ -116,7 +116,7 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
      5. **Points d'ancrage prod** : chemins exacts des fichiers/composants cibles (réutilisés ensuite dans `handoff.md`).
    - **Si l'utilisateur n'a pas de DA définie (ou demande des propositions)** : générer d'abord un spec multi-écrans `da-explore.yaml` contenant **3 variantes de DA** (chacune avec son bloc `tokens:` — ex. technique sombre, éditorial clair, contraste fort) sur le même écran-clé, rendre `sheet.png`, et faire choisir/mixer l'utilisateur avant de figer `tokens:` et de passer aux écrans complets.
    - Choisir un domaine et charger son preset via `smeargle preset <domaine>` (liste via `smeargle preset`).
-   - Créer un dossier de run temporaire : `.smeargle/runs/<projet>/` (ou `/tmp/smeargle/<projet>/` pour ne pas polluer le dépôt), et y écrire `brief.md`.
+   - Créer un dossier de run temporaire **neuf et daté** : `/tmp/smeargle/<projet>/<YYYYMMDD-HHMM>/` (ou `.smeargle/runs/<projet>/<YYYYMMDD-HHMM>/`), et y écrire `brief.md`. Ne réutiliser un dossier de run existant **que** si l'utilisateur demande explicitement de reprendre ou affiner un run précédent.
 
 2. **Itération N — Écrire et rendre**
    - Écrire `<run-dir>/iter-0N.yaml`.
