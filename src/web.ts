@@ -855,6 +855,12 @@ export async function captureWebPrototype(options: {
           cdp,
           sessionId,
           `(async () => {
+            if (document.fonts && document.fonts.ready) {
+              await Promise.race([
+                document.fonts.ready,
+                new Promise(r => setTimeout(r, 3000))
+              ]);
+            }
             if (window.__smeargle && window.__smeargle.ready) {
               await Promise.race([
                 window.__smeargle.ready,

@@ -177,7 +177,8 @@ Utiliser ce mode pour les projets **web** quand l'utilisateur veut tester des co
 
 ### 1. Écrire le prototype autonome (`iter-0N.html`) et son scénario (`iter-0N.web.yaml`)
 
-- **Un seul fichier HTML autonome** (CSS avec variables `:root` pour les tokens + JS vanilla propre, aucune dépendance réseau obligatoire).
+- **Un seul fichier HTML autonome** (CSS avec variables `:root` pour les tokens + JS vanilla propre).
+- **Polices expressives (Google Fonts CDN autorisé en maquettage)** : ne pas se limiter à `DejaVu Sans` / `TeX Gyre Heros` quand la DA mérite une typographie de caractère. Charger librement des polices open-source via `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=...&display=swap">` avec un fallback système propre derrière, et consigner les familles + graisses exactes dans `handoff.md` pour l'installation locale (`nixpkgs` / `devenv`) lors de l'implémentation.
 - **Icônes Lucide offline** : utiliser `<i data-icon="refresh-cw" data-size="14"></i>` (noms vérifiables via `smeargle icons <mot-clé>`) au lieu d'emojis ou de SVG dessinés à la main. Passer `--inline` à `smeargle capture` pour intégrer les SVG dans le fichier HTML final afin qu'il reste 100 % autonome dans le navigateur.
 - Annoter chaque zone et contrôle important avec `data-smeargle-id="..."` pour générer un `debug.png` exploitable par le critique visuel.
 - Soigner les micro-interactions :
@@ -213,6 +214,8 @@ states:
 ```
 
 ### 2. Capturer, linter et critiquer
+
+Exécuter `smeargle capture` **hors sandbox** (Chromium + WebGPU et le chargement CDN Google Fonts nécessitent l'accès réseau et les périphériques/IPC non disponibles dans un sandbox restreint) :
 
 ```bash
 smeargle capture <run-dir>/iter-0N.web.yaml --out <run-dir>/iter-0N
