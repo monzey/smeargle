@@ -1,6 +1,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,12 +14,20 @@ const ViewportSchema = z.object({
   height: z.number().int().positive().default(900),
 });
 
+const UniformValueSchema = z.union([
+  z.number().finite(),
+  z.string(),
+  z.array(z.number().finite()).min(1).max(4),
+]);
+
 const ActionSchema = z.union([
   z.object({ hover: z.string().min(1) }),
   z.object({ click: z.string().min(1) }),
   z.object({ fill: z.object({ selector: z.string().min(1), value: z.string() }) }),
   z.object({ press: z.string().min(1) }),
   z.object({ wait: z.number().int().nonnegative() }),
+  z.object({ seek: z.number().finite() }),
+  z.object({ uniform: z.object({ name: z.string().min(1), value: UniformValueSchema }) }),
 ]);
 
 const ExpectSchema = z.object({
@@ -40,12 +49,22 @@ export const WebProtoSpecSchema = z
     name: z.string().min(1),
     html: z.string().min(1).optional(),
     url: z.string().url().optional(),
+    shader: z.string().min(1).optional(),
+    gpu: z.boolean().optional(),
+    backdrop: z.string().min(1).optional(),
+    vertexEntry: z.string().min(1).optional(),
+    fragmentEntry: z.string().min(1).optional(),
+    uniforms: z.record(z.string(), UniformValueSchema).optional(),
+    frames: z.array(z.number().finite()).min(1).optional(),
     viewport: ViewportSchema.optional(),
     states: z.array(StateSchema).min(1).optional(),
   })
-  .refine((data) => Boolean(data.html) !== Boolean(data.url), {
-    message: 'Définir exactement un champ parmi "html" ou "url".',
-  });
+  .refine(
+    (data) => [Boolean(data.html), Boolean(data.url), Boolean(data.shader)].filter(Boolean).length === 1,
+    {
+      message: 'Définir exactement un champ parmi "html", "url" ou "shader".',
+    }
+  );
 
 export type WebProtoSpec = z.infer<typeof WebProtoSpecSchema>;
 export type WebState = z.infer<typeof StateSchema>;
@@ -113,17 +132,30 @@ class CdpPipeClient {
   private writeStream: NodeJS.WritableStream;
   private closed = false;
 
-  constructor(browserBin: string) {
+  constructor(browserBin: string, options?: { gpu?: boolean }) {
     this.tmpDir = path.join(
       os.tmpdir(),
       `smeargle-cdp-${process.pid}-${crypto.randomBytes(4).toString("hex")}`
     );
     fs.mkdirSync(this.tmpDir, { recursive: true });
 
+    const gpuArgs = options?.gpu
+      ? process.env.SMEARGLE_GPU_FLAGS
+        ? process.env.SMEARGLE_GPU_FLAGS.split(/\s+/).filter(Boolean)
+        : [
+            "--enable-unsafe-webgpu",
+            "--enable-features=Vulkan",
+            "--use-vulkan=swiftshader",
+            "--use-gl=angle",
+            "--use-angle=swiftshader",
+            "--enable-unsafe-swiftshader",
+          ]
+      : ["--disable-gpu"];
+
     const args = [
       "--headless=new",
       "--remote-debugging-pipe",
-      "--disable-gpu",
+      ...gpuArgs,
       "--no-sandbox",
       "--disable-dev-shm-usage",
       "--disable-crash-reporter",
@@ -399,6 +431,52 @@ async function runAction(
   if ("press" in action) {
     await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: action.press }, sessionId);
     await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: action.press }, sessionId);
+    return;
+  }
+
+  if ("seek" in action) {
+    const ok = await evalInPage<boolean>(
+      cdp,
+      sessionId,
+      `(async () => {
+        const fn = (window.__smeargle && window.__smeargle.seek) || window.__smeargleSeek;
+        if (typeof fn !== 'function') return false;
+        await fn(${JSON.stringify(action.seek)});
+        return true;
+      })()`
+    );
+    if (!ok) {
+      issues.push({
+        state: stateId,
+        id: "seek",
+        severity: "error",
+        rule: "missing-seek-hook",
+        message: `Action seek(${action.seek}) demandée mais aucun hook window.__smeargle.seek / window.__smeargleSeek n'est défini.`,
+      });
+    }
+    return;
+  }
+
+  if ("uniform" in action) {
+    const ok = await evalInPage<boolean>(
+      cdp,
+      sessionId,
+      `(async () => {
+        const fn = window.__smeargle && window.__smeargle.setUniform;
+        if (typeof fn !== 'function') return false;
+        await fn(${JSON.stringify(action.uniform.name)}, ${JSON.stringify(action.uniform.value)});
+        return true;
+      })()`
+    );
+    if (!ok) {
+      issues.push({
+        state: stateId,
+        id: `uniform:${action.uniform.name}`,
+        severity: "error",
+        rule: "missing-uniform-hook",
+        message: `Action uniform(${action.uniform.name}) demandée mais window.__smeargle.setUniform n'est pas défini.`,
+      });
+    }
   }
 }
 
@@ -428,6 +506,28 @@ async function runDomLint(
           severity: 'error',
           rule: 'broken-image',
           message: 'Image cassée ou introuvable: ' + (img.getAttribute('src') || '(sans src)')
+        });
+      }
+    });
+
+    const shaderErrors = Array.isArray(window.__smeargleErrors) ? window.__smeargleErrors : [];
+    shaderErrors.forEach((msg, i) => {
+      issues.push({
+        id: 'shader-' + i,
+        severity: 'error',
+        rule: 'shader-error',
+        message: String(msg)
+      });
+    });
+
+    const shaderCanvases = Array.from(document.querySelectorAll('canvas[data-smeargle-shader]'));
+    shaderCanvases.forEach((c, i) => {
+      if (c.width === 0 || c.height === 0) {
+        issues.push({
+          id: c.getAttribute('data-smeargle-id') || c.id || 'canvas-' + i,
+          severity: 'error',
+          rule: 'empty-shader-canvas',
+          message: 'Canvas shader de dimension nulle (' + c.width + '×' + c.height + ').'
         });
       }
     });
@@ -553,17 +653,89 @@ async function navigateAndWaitLoad(
   await sleep(120);
 }
 
+const STATIC_MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".htm": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".wgsl": "text/plain; charset=utf-8",
+  ".glsl": "text/plain; charset=utf-8",
+  ".frag": "text/plain; charset=utf-8",
+  ".vert": "text/plain; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+};
+
+async function startLocalStaticServer(rootDir: string): Promise<{
+  baseUrl: string;
+  close: () => Promise<void>;
+}> {
+  const absRoot = path.resolve(rootDir);
+  const server = http.createServer((req, res) => {
+    const urlPath = decodeURIComponent((req.url ?? "/").split("?")[0]);
+    const rel = urlPath.replace(/^\/+/, "");
+    const candidate = path.resolve(absRoot, rel);
+    if (!candidate.startsWith(absRoot + path.sep) && candidate !== absRoot) {
+      res.writeHead(403);
+      res.end("Forbidden");
+      return;
+    }
+    if (!fs.existsSync(candidate) || fs.statSync(candidate).isDirectory()) {
+      res.writeHead(404);
+      res.end("Not Found");
+      return;
+    }
+    const ext = path.extname(candidate).toLowerCase();
+    res.writeHead(200, { "content-type": STATIC_MIME[ext] ?? "application/octet-stream" });
+    fs.createReadStream(candidate).pipe(res);
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => resolve());
+  });
+  const addr = server.address();
+  if (!addr || typeof addr === "string") {
+    throw new Error("Impossible d'obtenir le port du serveur local Smeargle.");
+  }
+  return {
+    baseUrl: `http://127.0.0.1:${addr.port}`,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
+export function framesToStates(frames: number[]): WebState[] {
+  return frames.map((t, idx) => {
+    const label = Number.isInteger(t) ? `${t}s` : `${t}s`;
+    const slug = String(t).replace(/[^0-9a-zA-Z]+/g, "_");
+    return {
+      id: `f${String(idx + 1).padStart(2, "0")}-t${slug}`,
+      title: `t = ${label}`,
+      actions: [{ seek: t }],
+    };
+  });
+}
+
 export async function captureWebPrototype(options: {
   name: string;
   htmlPath?: string;
   url?: string;
   inlineIcons?: boolean;
+  gpu?: boolean;
+  queryString?: string;
   defaultViewport: { width: number; height: number };
   states: WebState[];
 }): Promise<WebCaptureResult> {
   let targetUrl: string;
   let targetLabel: string;
   let tempHtmlPath: string | null = null;
+  let localServer: { baseUrl: string; close: () => Promise<void> } | null = null;
   const preIssues: WebLintIssue[] = [];
 
   if (options.url) {
@@ -585,26 +757,33 @@ export async function captureWebPrototype(options: {
         message: `Icône Lucide inconnue "${missingName}". Utilise "smeargle icons <mot-clé>" pour trouver un nom valide.`,
       });
     }
+    let servedHtmlPath = absHtml;
     if (inlined.replaced > 0) {
       if (options.inlineIcons) {
         fs.writeFileSync(absHtml, inlined.html, "utf8");
-        targetUrl = pathToFileURL(absHtml).href;
       } else {
         tempHtmlPath = path.join(
           path.dirname(absHtml),
           `.smeargle-tmp-${process.pid}-${crypto.randomBytes(3).toString("hex")}.html`
         );
         fs.writeFileSync(tempHtmlPath, inlined.html, "utf8");
-        targetUrl = pathToFileURL(tempHtmlPath).href;
+        servedHtmlPath = tempHtmlPath;
       }
+    }
+
+    const qs = options.queryString ? `?${options.queryString}` : "";
+    if (options.gpu) {
+      // WebGPU requiert un Secure Context (http://127.0.0.1) et permet aussi fetch() sur les .wgsl locaux.
+      localServer = await startLocalStaticServer(path.dirname(servedHtmlPath));
+      targetUrl = `${localServer.baseUrl}/${encodeURIComponent(path.basename(servedHtmlPath))}${qs}`;
     } else {
-      targetUrl = pathToFileURL(absHtml).href;
+      targetUrl = `${pathToFileURL(servedHtmlPath).href}${qs}`;
     }
   } else {
     throw new Error("Cible manquante: fournir htmlPath ou url.");
   }
   const browserBin = findBrowserBinary();
-  const cdp = new CdpPipeClient(browserBin);
+  const cdp = new CdpPipeClient(browserBin, { gpu: options.gpu });
 
   const capturedStates: WebCaptureResult["states"] = [];
   const allIssues: WebLintIssue[] = [...preIssues];
@@ -672,11 +851,27 @@ export async function captureWebPrototype(options: {
 
         await navigateAndWaitLoad(cdp, sessionId, targetUrl);
 
+        await evalInPage(
+          cdp,
+          sessionId,
+          `(async () => {
+            if (window.__smeargle && window.__smeargle.ready) {
+              await Promise.race([
+                window.__smeargle.ready,
+                new Promise(r => setTimeout(r, 8000))
+              ]);
+            }
+          })()`
+        );
+
         if (st.actions && st.actions.length > 0) {
           for (const action of st.actions) {
             await runAction(cdp, sessionId, action, st.id, allIssues);
           }
-          await sleep(100);
+          const lastAction = st.actions[st.actions.length - 1];
+          if (!("seek" in lastAction) && !("uniform" in lastAction)) {
+            await sleep(100);
+          }
         }
 
         if (st.expect) {
@@ -753,6 +948,9 @@ export async function captureWebPrototype(options: {
     }
   } finally {
     await cdp.close();
+    if (localServer) {
+      await localServer.close();
+    }
     if (tempHtmlPath) {
       try {
         fs.unlinkSync(tempHtmlPath);

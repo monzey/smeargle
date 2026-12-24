@@ -1,14 +1,16 @@
 ---
 name: smeargle
-description: Concevoir et affiner une maquette visuelle (web, app lourde, DE, HUD/menu jeu vidéo) via le mini-DSL smeargle et une boucle de critique visuelle isolée.
+description: Concevoir et affiner une maquette visuelle (web, app lourde, DE, HUD/menu jeu vidéo, shaders GPU WGSL) via smeargle et une boucle de critique visuelle isolée.
 ---
 
 # Skill Smeargle — Boucle de maquettage visuel
 
 Ce skill orchestre la création d'une maquette en combinant :
-1. **Deux moteurs complémentaires** :
-   - **Mode Statique (mini-DSL YAML → `smeargle render`)** : rapide, déterministe, multi-domaines (`web`, `desktop`, `de`, `game-hud`, `game-menu`), idéal pour cadrer le layout et explorer la DA.
-   - **Mode Prototype Web Interactif (HTML/CSS/JS → `smeargle capture`)** : recommandé pour les interfaces **web** dès qu'on veut de vraies micro-interactions (hover, animations de panels, confirmations inline sur boutons, filtres, sélection live) et un **handoff pack** directement exploitable par un agent exécuteur.
+1. **Un moteur choisi automatiquement selon le besoin** :
+   - **Cadrage rapide de layout, wireframes ou exploration de 3 DA** → **Mini-DSL YAML (`smeargle render`)** : rapide, déterministe, multi-domaines (`web`, `desktop`, `de`, `game-hud`, `game-menu`).
+   - **App web interactive, dashboard, micro-interactions ou handoff précis** → **Prototype HTML/CSS/JS (`smeargle capture`)** : sans shaders sauf besoin visuel explicite (ne pas ajouter de shaders par défaut sur un outil métier/CRUD).
+   - **DE avec effets GPU, HUD/menu de jeu vidéo, ou effet visuel shader demandé** → **Prototype hybride HTML/CSS + Shaders WGSL (`smeargle capture --gpu` / `gpu: true`)** (WebGL2 en repli), avec filmstrip déterministe et `handoff.md`.
+   - **Itération sur un shader pur (sans couche UI)** → **Harnais `.wgsl` autonome (`shader:`)**, avec `shader-preview.html` interactif.
 2. Un **linter déterministe** (`lint.json`).
 3. Une **critique visuelle isolée** sur `render.png` / `sheet.png` + `debug.png`.
 
@@ -106,16 +108,20 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
 
 ## Protocole de la boucle (3 à 5 itérations max)
 
-1. **Cadrage & Direction Artistique (Phase 0)**
-   - Lire le brief utilisateur, les fichiers UI/spec pertinents du dépôt courant et, s'il existe, `DESIGN.md` / `PRODUCT.md`.
+1. **Cadrage, Direction Artistique & Design System (Phase 0)**
+   - Lire le brief utilisateur, les fichiers UI/spec pertinents du dépôt courant et les sources de marque/DS disponibles (`DESIGN.md`, `PRODUCT.md`, `tokens/brand.tokens.json`, `art-direction.md`, `token-contract.md`, ou un DS externe désigné par l'utilisateur).
+   - **Règle DA & Design System** :
+     - **Si une DA ou un DS existe** : **reprendre strictement** ses tokens (couleurs, typo, rayons, espacements, durées/courbes motion) et règles d'identité ; ne pas réinventer la palette ni dévier des composants établis.
+     - **Si aucune DA n'existe (ou si l'utilisateur demande des propositions)** : générer d'abord un spec multi-écrans `da-explore.yaml` contenant **3 variantes de DA** (chacune avec son bloc `tokens:` — ex. technique sombre, éditorial clair, contraste fort) sur le même écran-clé, rendre `sheet.png`, et faire choisir/mixer l'utilisateur avant de figer `tokens:`.
+     - **Si aucun DS n'existe** : définir un socle cohérent minimal (surfaces, hiérarchie typo, boutons, inputs, badges, états hover/focus/active/disabled) et le documenter dans `handoff.md` pour réutilisation.
+     - **Si la cible finale est native** (ex. `Iced/wgpu`, `QML/Quickshell`) : le noter dans `brief.md` et éviter la « magie CSS » difficile à porter (`mix-blend-mode` complexes, `backdrop-filter` empilés) en mettant les effets GPU dans un `.wgsl` portable.
    - **En cas d'amélioration d'une interface existante**, consigner obligatoirement dans `brief.md` avant la première itération :
      1. **Identité existante** : tokens CSS / couleurs / typo / framework UI déjà utilisés.
      2. **Inventaire fonctionnel réel** : données affichées, endpoints/événements et actions réellement câblés (pour ne rien supprimer ni halluciner).
      3. **Frictions UX observées** dans l'existant (empilement, modales bloquantes, manque de feedback, etc.).
      4. **Capture « avant » (si l'app web tourne en local ou qu'une URL est fournie)** : exécuter `smeargle capture <url> --out <run-dir>/before`, observer `before/render.png` et `before/lint.json` pour diagnostiquer le rendu réel (et fournir `before/render.png` au critique visuel en référence avant/après).
      5. **Points d'ancrage prod** : chemins exacts des fichiers/composants cibles (réutilisés ensuite dans `handoff.md`).
-   - **Si l'utilisateur n'a pas de DA définie (ou demande des propositions)** : générer d'abord un spec multi-écrans `da-explore.yaml` contenant **3 variantes de DA** (chacune avec son bloc `tokens:` — ex. technique sombre, éditorial clair, contraste fort) sur le même écran-clé, rendre `sheet.png`, et faire choisir/mixer l'utilisateur avant de figer `tokens:` et de passer aux écrans complets.
-   - Choisir un domaine et charger son preset via `smeargle preset <domaine>` (liste via `smeargle preset`).
+   - Choisir le moteur adapté selon la règle en tête de document, choisir le domaine et charger son preset via `smeargle preset <domaine>` (liste via `smeargle preset`).
    - Créer un dossier de run temporaire **neuf et daté** : `/tmp/smeargle/<projet>/<YYYYMMDD-HHMM>/` (ou `.smeargle/runs/<projet>/<YYYYMMDD-HHMM>/`), et y écrire `brief.md`. Ne réutiliser un dossier de run existant **que** si l'utilisateur demande explicitement de reprendre ou affiner un run précédent.
 
 2. **Itération N — Écrire et rendre**
@@ -218,4 +224,68 @@ smeargle capture <run-dir>/iter-0N.web.yaml --out <run-dir>/iter-0N
 2. **Comportements & micro-interactions** : liste numérotée des états vérifiés (hover, confirmation inline, panel transitions, raccourcis clavier).
 3. **Frontière prototype / prod** : indiquer explicitement à l'agent exécuteur de **reprendre le design, les tokens et les interactions**, d'**ignorer les données mockées**, et de **brancher sur les composants / API existants** du projet cible.
 
-Terminer par `smeargle report <run-dir>` (le rapport inclut automatiquement le lien vers `prototype.html` et le `handoff.md`).
+Terminer par `smeargle report <run-dir>` (le rapport inclut automatiquement le lien vers `prototype.html`, `shader-preview.html` et le `handoff.md`).
+
+---
+
+## Mode Shaders GPU — DE, HUD jeu & WebGPU/WGSL (`smeargle capture`)
+
+Utiliser ce mode dès qu'une maquette (DE, HUD/menu jeu vidéo, effet web) comporte des **shaders écrits par l'agent** (aurores, blur/glassmorphism, halos de focus, jauges/énergie animées, ripples, effets de dégâts ou transitions GPU).
+
+Privilégier **WGSL (WebGPU)** par défaut (directement réutilisable dans `wgpu`/Rust) ; **WebGL2 (GLSL)** est aussi supporté en repli.
+
+### Option A — Mode Hybride UI + Shaders (recommandé pour un DE ou un HUD de jeu complet)
+
+Combiner dans un prototype HTML autonome :
+- un fond réel (`backdrop` / wallpaper DE / screenshot de jeu),
+- un ou plusieurs `<canvas data-smeargle-shader="wgsl" data-smeargle-id="...">` exécutant les shaders WGSL (inline ou chargés via `fetch("./mon-shader.wgsl")`),
+- la couche UI HTML/CSS par-dessus (typo nette, icônes Lucide offline, Flexbox/Grid, `data-smeargle-id="..."`).
+
+Exposer un hook déterministe pour la capture en filmstrip et remonter les erreurs shader :
+```js
+window.__smeargleErrors = [];
+window.__smeargle = {
+  ready: initPromise,          // résolu quand le premier rendu GPU est prêt
+  async seek(t) { /* fige le temps à t (secondes) et redessine dans requestAnimationFrame */ },
+  async setUniform(name, val) { /* met à jour un uniform (pulse, cursor, accent…) et redessine */ }
+};
+```
+
+Déclarer `gpu: true` et un filmstrip (`frames:` ou actions `seek:` / `uniform:`) dans `iter-0N.web.yaml` :
+```yaml
+name: hud-shader
+html: ./iter-0N.html
+gpu: true
+viewport: { width: 1280, height: 720 }
+frames: [0, 0.5, 1.5]
+states:
+  - id: pulse-hit
+    title: "Feedback impact"
+    actions:
+      - seek: 1.0
+      - uniform: { name: pulse, value: 0.35 }
+```
+
+### Option B — Harnais `.wgsl` autonome (pour itérer sur un shader pur)
+
+Passer directement un fichier `.wgsl` ou un spec YAML avec `shader:` :
+```yaml
+name: aurora-test
+shader: ./aurora.wgsl
+backdrop: ./wallpaper.png # optionnel
+viewport: { width: 960, height: 540 }
+uniforms:
+  accent: "#38bdf8"
+  cursor: [480, 472]
+frames: [0, 1, 30]
+states:
+  - id: click-pulse
+    title: "Pulse clic (0.35)"
+    actions:
+      - seek: 1.0
+      - uniform: { name: pulse, value: 0.35 }
+```
+
+Smeargle analyse automatiquement `struct Uniforms` du `.wgsl`, compile le shader via WebGPU, remonte toute erreur WGSL (`shader-error`) dans `lint.json`, génère la planche contact temporelle `sheet.png` et produit `shader-preview.html` (player temps réel avec Play/Pause, vitesse, scrubber, suivi souris et bouton Pulse) lié dans `report.html`.
+
+Dans `handoff.md`, inclure les chemins exacts des fichiers `.wgsl`, la structure `Uniforms` et les valeurs de tokens/timings validées.

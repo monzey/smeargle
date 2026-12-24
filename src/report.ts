@@ -56,6 +56,7 @@ export function generateReport(runDir: string): string {
   const handoffPath = path.join(absRun, "handoff.md");
   const handoff = fs.existsSync(handoffPath) ? fs.readFileSync(handoffPath, "utf8") : "";
   const hasPrototype = fs.existsSync(path.join(absRun, "prototype.html"));
+  const hasShaderPreview = fs.existsSync(path.join(absRun, "shader-preview.html"));
 
   const cards = entries.map((name) => {
     const dir = path.join(absRun, name);
@@ -77,6 +78,7 @@ export function generateReport(runDir: string): string {
         : `<p class="muted">Aucune anomalie critique enregistrée.</p>`;
 
     const isMulti = fs.existsSync(path.join(dir, "sheet.png"));
+    const iterShaderPreview = fs.existsSync(path.join(dir, "shader-preview.html"));
     const motion = isMulti && readJson<MotionData>(path.join(dir, "transitions.json"));
     const motionHtml = motion && motion.transitions?.length ? `
       <section class="motion">
@@ -147,6 +149,7 @@ export function generateReport(runDir: string): string {
       <div class="iter-head">
         <h2>${esc(name)}</h2>
         <div class="badges">
+          ${iterShaderPreview ? `<a class="badge" style="color: var(--accent); text-decoration: none;" href="${esc(name)}/shader-preview.html">Aperçu Shader ↗</a>` : ""}
           <span class="badge">Score : ${esc(score)}</span>
           <span class="badge">Lint : ${lintCount}</span>
         </div>
@@ -199,6 +202,7 @@ export function generateReport(runDir: string): string {
     <h1>smeargle // ${esc(runName)}</h1>
     <div class="badges">
       ${hasPrototype ? `<a class="badge" style="color: var(--accent); text-decoration: none;" href="prototype.html">Ouvrir prototype.html ↗</a>` : ""}
+      ${hasShaderPreview ? `<a class="badge" style="color: var(--accent); text-decoration: none;" href="shader-preview.html">Ouvrir shader-preview.html ↗</a>` : ""}
       ${handoff ? `<a class="badge" style="color: var(--text); text-decoration: none;" href="handoff.md">handoff.md</a>` : ""}
       <span class="badge">${entries.length} itération(s)</span>
     </div>

@@ -13,9 +13,11 @@ import { motionScreen, type MotionScreen } from "./motion.js";
 import { generateReport } from "./report.js";
 import {
   captureWebPrototype,
+  framesToStates,
   statesToContactSheetItems,
   WebProtoSpecSchema,
 } from "./web.js";
+import { buildWgslHarnessHtml, type UniformValue } from "./shader.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(__dirname, "..");
@@ -24,7 +26,7 @@ const PRESETS_DIR = path.join(PACKAGE_ROOT, "presets");
 function usage(): never {
   console.error(`Usage:
   smeargle render <spec.yaml|json> --out <dir>
-  smeargle capture <prototype.html|url|proto.yaml|json> --out <dir> [--width 1440] [--height 900] [--inline]
+  smeargle capture <prototype.html|shader.wgsl|url|proto.yaml|json> --out <dir> [--width 1440] [--height 900] [--inline] [--gpu] [--frames 0,1,2]
   smeargle icons [query]
   smeargle preset [name]
   smeargle report <run-dir>`);
@@ -221,12 +223,27 @@ async function cmdCapture(args: string[]) {
 
   const widthArg = getFlagValue(args, "--width");
   const heightArg = getFlagValue(args, "--height");
+  const framesArg = getFlagValue(args, "--frames");
   const cliWidth = widthArg ? Number.parseInt(widthArg, 10) : 1440;
   const cliHeight = heightArg ? Number.parseInt(heightArg, 10) : 900;
+  const cliGpu = args.includes("--gpu");
+  const cliFrames = framesArg
+    ? framesArg
+        .split(",")
+        .map((s) => Number.parseFloat(s.trim()))
+        .filter((n) => Number.isFinite(n))
+    : undefined;
 
   let name: string;
   let htmlPath: string | undefined;
   let targetUrl: string | undefined;
+  let shaderPath: string | undefined;
+  let backdropPath: string | undefined;
+  let vertexEntry: string | undefined;
+  let fragmentEntry: string | undefined;
+  let uniforms: Record<string, UniformValue> | undefined;
+  let useGpu = cliGpu;
+  let queryString: string | undefined;
   let defaultViewport = { width: cliWidth, height: cliHeight };
   let states: Array<{
     id: string;
@@ -239,11 +256,17 @@ async function cmdCapture(args: string[]) {
   if (isUrl) {
     name = new URL(inputPath).hostname || "live-capture";
     targetUrl = inputPath;
-    states = [{ id: "default", title: "Capture live" }];
+    states = cliFrames && cliFrames.length > 0 ? framesToStates(cliFrames) : [{ id: "default", title: "Capture live" }];
   } else if (absInput.endsWith(".html") || absInput.endsWith(".htm")) {
     name = path.basename(absInput, path.extname(absInput));
     htmlPath = absInput;
-    states = [{ id: "default", title: "Vue initiale" }];
+    states = cliFrames && cliFrames.length > 0 ? framesToStates(cliFrames) : [{ id: "default", title: "Vue initiale" }];
+  } else if (absInput.endsWith(".wgsl")) {
+    name = path.basename(absInput, ".wgsl");
+    shaderPath = absInput;
+    useGpu = true;
+    queryString = "capture=1";
+    states = cliFrames && cliFrames.length > 0 ? framesToStates(cliFrames) : [{ id: "default", title: "t = 0s", actions: [{ seek: 0 }] }];
   } else {
     const raw = fs.readFileSync(absInput, "utf8");
     const parsedRaw = absInput.endsWith(".json") ? JSON.parse(raw) : YAML.parse(raw);
@@ -256,22 +279,70 @@ async function cmdCapture(args: string[]) {
       process.exit(2);
     }
     const spec = parsed.data;
+    const specDir = path.dirname(absInput);
     name = spec.name;
-    htmlPath = spec.html ? path.resolve(path.dirname(absInput), spec.html) : undefined;
+    htmlPath = spec.html ? path.resolve(specDir, spec.html) : undefined;
+    shaderPath = spec.shader ? path.resolve(specDir, spec.shader) : undefined;
+    backdropPath = spec.backdrop ? path.resolve(specDir, spec.backdrop) : undefined;
+    vertexEntry = spec.vertexEntry;
+    fragmentEntry = spec.fragmentEntry;
+    uniforms = spec.uniforms;
     targetUrl = spec.url;
+    if (spec.gpu || shaderPath) useGpu = true;
+    if (shaderPath) queryString = "capture=1";
     if (spec.viewport) defaultViewport = spec.viewport;
-    states = spec.states ?? [{ id: "default", title: "Vue initiale" }];
+
+    const frameStates =
+      spec.frames && spec.frames.length > 0
+        ? framesToStates(spec.frames)
+        : cliFrames && cliFrames.length > 0
+        ? framesToStates(cliFrames)
+        : undefined;
+
+    if (spec.states && frameStates) {
+      states = [...spec.states, ...frameStates];
+    } else if (spec.states) {
+      states = spec.states;
+    } else if (frameStates) {
+      states = frameStates;
+    } else {
+      states = [{ id: "default", title: "Vue initiale" }];
+    }
   }
 
   const absOut = path.resolve(outDir);
   fs.mkdirSync(absOut, { recursive: true });
   const inlineIcons = args.includes("--inline");
 
+  let shaderPreviewPath: string | undefined;
+  if (shaderPath) {
+    if (!fs.existsSync(shaderPath)) {
+      console.error(`Fichier shader WGSL introuvable: ${shaderPath}`);
+      process.exit(1);
+    }
+    const wgsl = fs.readFileSync(shaderPath, "utf8");
+    const harnessHtml = buildWgslHarnessHtml({
+      name,
+      wgsl,
+      width: defaultViewport.width,
+      height: defaultViewport.height,
+      vertexEntry,
+      fragmentEntry,
+      uniforms,
+      backdropPath,
+    });
+    shaderPreviewPath = path.join(absOut, "shader-preview.html");
+    fs.writeFileSync(shaderPreviewPath, harnessHtml, "utf8");
+    htmlPath = shaderPreviewPath;
+  }
+
   const result = await captureWebPrototype({
     name,
     htmlPath,
     url: targetUrl,
     inlineIcons,
+    gpu: useGpu,
+    queryString,
     defaultViewport,
     states,
   });
@@ -297,9 +368,11 @@ async function cmdCapture(args: string[]) {
     path.join(absOut, "lint.json"),
     JSON.stringify(
       {
-        mode: "web-prototype",
+        mode: shaderPath ? "wgsl-shader" : useGpu ? "web-gpu-prototype" : "web-prototype",
         spec: result.name,
-        target: targetUrl ? result.target : path.relative(absOut, result.target),
+        target: targetUrl
+          ? result.target
+          : path.relative(absOut, shaderPath ?? result.target),
         states: result.states.map((s) => s.id),
         issues: result.issues,
       },
@@ -312,8 +385,11 @@ async function cmdCapture(args: string[]) {
   const errors = result.issues.filter((i) => i.severity === "error").length;
   const warnings = result.issues.filter((i) => i.severity === "warning").length;
 
-  console.log(`Capture web terminée (${result.states.length} état(s)) -> ${absOut}`);
+  console.log(`Capture ${shaderPath ? "shader WGSL" : useGpu ? "web GPU" : "web"} terminée (${result.states.length} état(s)) -> ${absOut}`);
   console.log(`  - render.png / debug.png`);
+  if (shaderPreviewPath) {
+    console.log(`  - shader-preview.html (aperçu WebGPU interactif)`);
+  }
   if (result.states.length > 1) {
     console.log(`  - sheet.svg / sheet.png`);
     for (const s of result.states) {

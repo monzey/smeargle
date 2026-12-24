@@ -19,7 +19,7 @@
 Smeargle permet à un agent IA (ou en CLI) de concevoir, rendre, auditer et affiner une interface sur plusieurs domaines (`web`, `desktop`, `de`, `game-hud`, `game-menu`) avant d’écrire le code final.
 
 - **Mini-DSL déclaratif** — Décrit l’interface en YAML (`spec.yaml` → `smeargle render`), calcule le layout Flexbox (`yoga-layout`), génère SVG/PNG (`@resvg/resvg-js`) + calque debug (grille et IDs) et applique un linter géométrique (`lint.json`).
-- **Prototype web interactif** — Capture un `prototype.html` + scénario `proto.yaml` (`smeargle capture`) dans Chromium headless via CDP (zéro dépendance npm supplémentaire), simule les interactions (`hover`, `click`, `fill`, `press`), produit planche contact (`sheet.png`), `debug.png` (`[data-smeargle-id]`) et linter DOM/runtime (`lint.json`).
+- **Prototype interactif & Shaders GPU** — Capture un `prototype.html` (avec ou sans WebGPU/WebGL2), un shader `.wgsl` autonome ou un scénario `proto.yaml` (`smeargle capture`) dans Chromium headless via CDP (zéro dépendance npm supplémentaire), simule les interactions (`hover`, `click`, `fill`, `press`, `seek`, `uniform`), produit planche contact / filmstrip (`sheet.png`), `shader-preview.html`, `debug.png` (`[data-smeargle-id]`) et linter DOM/runtime/WGSL (`lint.json`).
 - **Rapport HTML & handoff** — `smeargle report` rassemble toutes les itérations, captures, lien `prototype.html` et contrat `handoff.md` pour l’agent exécuteur.
 - **Skill d’agent intégré** — [`skills/smeargle/SKILL.md`](skills/smeargle/SKILL.md) orchestre la boucle génération → lint → critique visuelle isolée → patch ciblé → handoff pack.
 - **Distribution** — Installation standard **Node.js 22+** ou flake **Nix / Home Manager** (`homeModules.default` pour Antigravity, Claude Code, Codex et Grok).
@@ -101,6 +101,10 @@ smeargle render examples/multi-screen.yaml --out runs/multi
 # Capturer un prototype web interactif (HTML seul, URL locale ou scénario YAML multi-états)
 smeargle capture examples/meloetta-proto/proto.yaml --out runs/meloetta-proto/iter-01 --inline
 smeargle capture http://localhost:3000 --out runs/mon-projet/before
+
+# Capturer un shader WGSL autonome ou un prototype hybride UI + shaders (WebGPU/WebGL2)
+smeargle capture mon-shader.wgsl --out runs/shader/iter-01 --width 960 --height 540 --frames 0,1,30
+smeargle capture proto-hud.yaml --out runs/hud/iter-01 --gpu
 
 # Rechercher des icônes Lucide embarquées (offline, utilisables via data-icon="..." ou type: icon)
 smeargle icons refresh

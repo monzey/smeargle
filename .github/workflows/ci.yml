@@ -28,3 +28,4 @@ jobs:
       - run: node dist/cli.js render examples/motion.yaml --out /tmp/check-motion/iter-01
       - run: node dist/cli.js report /tmp/check-motion
       - run: node tests/motion.mjs /tmp/check-motion
+      - run: node tests/shader.mjs
