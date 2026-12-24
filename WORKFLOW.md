@@ -16,6 +16,17 @@ github_publish:
   review:
     status: In Review
     workflow: ci.yml
+    automatic:
+      agent: codex
+      max_rounds: 3
+      instructions: |
+        Compare le diff aux critères du ticket et aux conventions du dépôt
+        (AGENTS.md lorsqu’il est présent). Vérifie la couverture de tests,
+        la cohérence de la documentation et l’absence de fuite de secrets.
+        Recherche les régressions, notamment pour les specs mono-écran
+        (canvas) et multi-écrans (screens).
+        Pour chaque correction demandée, indique le fichier concerné,
+        le risque et un exemple concret.
   blocked:
     status: Blocked
     comment: true
@@ -69,6 +80,10 @@ travail déjà présent dans la copie. Traite uniquement les demandes encore app
 dans le périmètre du ticket et cite les liens utiles dans le compte rendu.
 Si l’outil indique une PR fermée, fusionnée ou hors périmètre, rapporte le blocage
 et termine la tentative avant toute publication.
+
+À la reprise après un verdict automatique `changes_requested`, lis aussi les
+observations transmises par Meloetta. Corrige les problèmes encore applicables
+et relance les vérifications avant de publier un nouveau commit sur la même PR.
 {% endif %}
 
 ## Conventions et vérifications
@@ -86,3 +101,10 @@ et termine la tentative avant toute publication.
    node dist/cli.js render examples/multi-screen.yaml --out /tmp/smeargle-check-multi
    ```
 5. Commite tes changements proprement avant de terminer la tentative (ne laisse pas de dossier `runs/` temporaire suivi par Git).
+
+## Passage en revue
+
+Après publication avec `github_publish`, appelle `github_handoff` avec le SHA
+du commit publié. Si l’outil renvoie `automatic_review_pending`, termine la
+tentative sans rappeler l’outil. Meloetta lancera la revue automatique avant
+la remise humaine en `In Review`.
