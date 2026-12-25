@@ -20,8 +20,8 @@ Smeargle permet à un agent IA (ou en CLI) de concevoir, rendre, auditer et affi
 
 - **Mini-DSL déclaratif** — Décrit l’interface en YAML (`spec.yaml` → `smeargle render`), calcule le layout Flexbox (`yoga-layout`), génère SVG/PNG (`@resvg/resvg-js`) + calque debug (grille et IDs) et applique un linter géométrique (`lint.json`).
 - **Prototype interactif & Shaders GPU** — Capture un `prototype.html` (avec ou sans WebGPU/WebGL2), un shader `.wgsl` autonome ou un scénario `proto.yaml` (`smeargle capture`) dans Chromium headless via CDP (zéro dépendance npm supplémentaire), simule les interactions (`hover`, `click`, `fill`, `press`, `seek`, `uniform`), produit planche contact / filmstrip (`sheet.png`), `shader-preview.html`, `debug.png` (`[data-smeargle-id]`) et linter DOM/runtime/WGSL (`lint.json`).
-- **Rapport HTML & handoff** — `smeargle report` rassemble toutes les itérations, captures, lien `prototype.html` et contrat `handoff.md` pour l’agent exécuteur.
-- **Skill d’agent intégré** — [`skills/smeargle/SKILL.md`](skills/smeargle/SKILL.md) orchestre la boucle génération → lint → critique visuelle isolée → patch ciblé → handoff pack.
+- **Rapport HTML & handoff** — `smeargle report` rassemble toutes les itérations, captures, lien `prototype.html` et contrat `handoff.md` (incluant un protocole de vérification visuelle post-implémentation adapté au domaine cible) pour l’agent exécuteur.
+- **Skills d’agent intégrés** — [`skills/smeargle/SKILL.md`](skills/smeargle/SKILL.md) orchestre la boucle génération → lint → critique visuelle isolée → promotion du pack dans `docs/design/<lot>/`, et [`skills/smeargle-verify/SKILL.md`](skills/smeargle-verify/SKILL.md) laisse la main au workflow d’implémentation du dépôt puis audite le rendu réel via un critique visuel isolé.
 - **Distribution** — Installation standard **Node.js 22+** ou flake **Nix / Home Manager** (`homeModules.default` pour Antigravity, Claude Code, Codex et Grok).
 
 ### Navigation rapide

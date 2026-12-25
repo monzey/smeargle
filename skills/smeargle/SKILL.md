@@ -162,7 +162,7 @@ Chaque nœud DOIT avoir un `id` unique et parlant (ex. `header`, `sidebar`, `kpi
 
 4. **Décision d'arrêt ou patch ciblé**
    - **Arrêter** si `0 blocker` et `0 major`, OU si `N >= 4`.
-   - Sélectionner le **meilleur snapshot** (score le plus élevé sans blocker), copier ses `render.svg` / `render.png` vers `<run-dir>/final.svg` / `final.png`, puis générer le rapport :
+   - Sélectionner le **meilleur snapshot** (score le plus élevé sans blocker), copier ses `render.svg` / `render.png` (et `sheet.png` si multi-écrans) vers `<run-dir>/final.svg` / `final.png`, rédiger `<run-dir>/handoff.md` (voir la section **Handoff Pack & Vérification post-implémentation**), puis générer le rapport :
      ```bash
      smeargle report <run-dir>
      ```
@@ -227,12 +227,20 @@ smeargle capture <run-dir>/iter-0N.web.yaml --out <run-dir>/iter-0N
 
 ### 3. Produire le Handoff Pack (pour l'agent exécuteur)
 
-À la fin de la boucle, copier le meilleur prototype vers `<run-dir>/prototype.html`, ses visuels vers `<run-dir>/final.png` (et `sheet.png` si multi-états), puis écrire `<run-dir>/handoff.md` avec :
-1. **Tokens & motion** : variables CSS exactes, durées et courbes d'animation.
-2. **Comportements & micro-interactions** : liste numérotée des états vérifiés (hover, confirmation inline, panel transitions, raccourcis clavier).
-3. **Frontière prototype / prod** : indiquer explicitement à l'agent exécuteur de **reprendre le design, les tokens et les interactions**, d'**ignorer les données mockées**, et de **brancher sur les composants / API existants** du projet cible.
+À la fin de la boucle, copier le meilleur prototype vers `<run-dir>/prototype.html`, ses visuels vers `<run-dir>/final.png` (et `sheet.png` si multi-états), puis rédiger `<run-dir>/handoff.md` en suivant la section **Handoff Pack & Vérification post-implémentation** ci-dessous.
 
 Terminer par `smeargle report <run-dir>` (le rapport inclut automatiquement le lien vers `prototype.html`, `shader-preview.html` et le `handoff.md`).
+
+### 4. Promotion du pack vers `docs/design/<lot>/` (passation à l'implémentation)
+
+Dès que l'utilisateur valide le rendu au checkpoint humain et souhaite passer à l'implémentation :
+1. Copier uniquement le pack validé (jamais les brouillons `iter-*` ni les archives `.zip`) dans `docs/design/<lot>/` du dépôt cible :
+   - `handoff.md`
+   - `sheet.png` (et/ou `final.png`)
+   - `prototype.html` (pour ouvrir en navigateur)
+   - `*.wgsl` + assets utiles (`mask.png`, illustrations, `fonts/`, palette JSON)
+2. **Générer automatiquement `docs/design/<lot>/prototype-source.html`** en remplaçant les `data:...;base64,...` de `prototype.html` par `DATA_URI_OMITTED` afin que l'agent implémenteur puisse lire 100 % du HTML/CSS/JS et des animations sans troncature.
+3. Laisser la main au workflow d'implémentation du dépôt (`AGENTS.md`, Spec Kit, TDD…), puis utiliser le skill **`smeargle-verify`** pour auditer le rendu réel contre `docs/design/<lot>/`.
 
 ---
 
@@ -296,4 +304,23 @@ states:
 
 Smeargle analyse automatiquement `struct Uniforms` du `.wgsl`, compile le shader via WebGPU, remonte toute erreur WGSL (`shader-error`) dans `lint.json`, génère la planche contact temporelle `sheet.png` et produit `shader-preview.html` (player temps réel avec Play/Pause, vitesse, scrubber, suivi souris et bouton Pulse) lié dans `report.html`.
 
-Dans `handoff.md`, inclure les chemins exacts des fichiers `.wgsl`, la structure `Uniforms` et les valeurs de tokens/timings validées.
+Dans `handoff.md`, inclure les chemins exacts des fichiers `.wgsl`, la structure `Uniforms` et les valeurs de tokens/timings validées (en plus des sections communes ci-dessous).
+
+---
+
+## Handoff Pack & Vérification post-implémentation (tous modes)
+
+Chaque maquette validée (mini-DSL YAML, prototype web, hybride UI + shaders ou shader `.wgsl`) doit produire un `<run-dir>/handoff.md` auto-portant destiné à l'agent exécuteur, contenant systématiquement :
+
+1. **Références visuelles** : chemins vers `final.png` / `sheet.png` (et `prototype.html` / `shader-preview.html` / `.wgsl` si présents).
+2. **Tokens, typo & motion** : valeurs exactes (couleurs, polices + graisses, rayons, espacements, durées/courbes, et `struct Uniforms` si shaders).
+3. **Comportements & états** : liste numérotée des états, variantes et micro-interactions validés (hover, focus, confirmation inline, responsive, raccourcis clavier, états vides/erreur).
+4. **Frontière prototype / prod & points d'ancrage** : fichiers/composants cibles exacts du projet ; reprendre le design, les tokens et les interactions, ignorer les données mockées, et brancher sur les vraies données/API.
+5. **Protocole de vérification post-implémentation** (consignes explicites pour l'agent exécuteur avant de clore son implémentation) :
+   - **Capturer le rendu réel** selon le domaine cible :
+     - *Web* : démarrer l'app locale et exécuter `smeargle capture <url>` (ou un scénario YAML reprenant les viewports et états clés de la maquette), puis vérifier `lint.json` (`0` erreur console, `0` exception JS, `0` overflow horizontal, `0` image cassée).
+     - *DE / Desktop / Natif (`Iced/wgpu`, `QML/Quickshell`) / Jeu* : lancer la cible et capturer le rendu réel dans les états clés (screenshot de fenêtre/compositor, ex. `grim`, ou capture de frame headless/app).
+     - *Si l'environnement ne permet pas d'afficher ou capturer* : ne pas déclarer la conformité visuelle comme vérifiée ; signaler explicitement le blocage et lister les points à contrôler manuellement.
+   - **Critique visuelle comparative isolée** : l'agent implémenteur **ne se note pas lui-même**. Il lance un **subagent critique frais** (sans l'historique d'édition du code) avec `final.png` / `sheet.png` (maquette), la capture du rendu réel et `handoff.md`, en demandant un JSON strict (`score`, `summary`, `issues` avec `severity: blocker | major | minor`).
+   - **Boucle de correction** : corriger les écarts `blocker` et `major`, puis re-capturer et re-critiquer jusqu'à `0 blocker` et `0 major` (max 3 tours).
+   - **Preuve de conformité** : joindre au compte rendu final (ou à la PR) les captures maquette vs implémentation et le résumé du dernier verdict critique.

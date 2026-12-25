@@ -34,12 +34,23 @@
             ".claude/skills"
             ".grok/skills"
           ];
+          skillNames = [
+            "smeargle"
+            "smeargle-verify"
+          ];
+          skillEntries = lib.concatMap (
+            root:
+            map (name: {
+              name = "${root}/${name}";
+              value = {
+                source = ./skills/${name};
+              };
+            }) skillNames
+          ) roots;
         in
         {
           home.packages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
-          home.file = lib.genAttrs (map (root: "${root}/smeargle") roots) (_: {
-            source = ./skills/smeargle;
-          });
+          home.file = builtins.listToAttrs skillEntries;
         };
     };
 }
